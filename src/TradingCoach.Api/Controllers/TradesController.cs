@@ -1,0 +1,112 @@
+using Microsoft.AspNetCore.Mvc;
+using TradingCoach.Api.Mapping;
+using TradingCoach.Application.Models;
+using TradingCoach.Application.Services;
+using TradingCoach.Contracts.Trades;
+using DomainEnums = TradingCoach.Domain.Enums;
+
+namespace TradingCoach.Api.Controllers;
+
+[ApiController]
+[Route("api/trades")]
+public sealed class TradesController(ITradeService service) : ControllerBase
+{
+    [HttpPost]
+    [ProducesResponseType<TradeResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TradeResponse>> Create(
+        CreateTradeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var trade = await service.CreateAsync(
+            new CreateTradeCommand(
+                request.TradingAccountId,
+                request.Instrument,
+                request.ContractSymbol,
+                (DomainEnums.TradeDirection)request.Direction,
+                request.OpenedAt,
+                request.InitialStopPrice,
+                request.PlannedTargetPrice,
+                request.PlannedRiskAmount,
+                (DomainEnums.TradingSession)request.Session,
+                (DomainEnums.MarketBias)request.HigherTimeframeBias,
+                request.FollowedTradingPlan,
+                request.SetupName,
+                request.Notes),
+            cancellationToken);
+        var response = ApiContractMapper.Map(trade);
+
+        return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
+    }
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType<TradeResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TradeResponse>> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        var trade = await service.GetAsync(id, cancellationToken);
+        return trade is null
+            ? NotFound(new ProblemDetails { Title = "Trade not found", Status = 404 })
+            : Ok(ApiContractMapper.Map(trade));
+    }
+
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<TradeResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TradeResponse>>> List(
+        [FromQuery] Guid? tradingAccountId,
+        CancellationToken cancellationToken)
+    {
+        var trades = await service.ListAsync(tradingAccountId, cancellationToken);
+        return Ok(trades.Select(ApiContractMapper.Map).ToArray());
+    }
+
+    [HttpPost("{tradeId:guid}/executions")]
+    [ProducesResponseType<TradeExecutionResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TradeExecutionResponse>> AddExecution(
+        Guid tradeId,
+        AddTradeExecutionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var execution = await service.AddExecutionAsync(
+            tradeId,
+            new AddTradeExecutionCommand(
+                request.ExternalExecutionId,
+                (DomainEnums.ExecutionSide)request.Side,
+                request.Price,
+                request.Quantity,
+                request.ExecutedAt,
+                request.Commission,
+                request.Fees,
+                (DomainEnums.ExecutionType)request.ExecutionType),
+            cancellationToken);
+        var response = ApiContractMapper.Map(execution);
+
+        return CreatedAtAction(nameof(GetById), new { id = tradeId }, response);
+    }
+
+    [HttpPost("{tradeId:guid}/journal-entries")]
+    [ProducesResponseType<TradeJournalEntryResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TradeJournalEntryResponse>> AddJournalEntry(
+        Guid tradeId,
+        AddTradeJournalEntryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var entry = await service.AddJournalEntryAsync(
+            tradeId,
+            new AddTradeJournalEntryCommand(
+                (DomainEnums.JournalEntryType)request.EntryType,
+                (DomainEnums.TraderEmotion)request.Emotion,
+                request.ConfidenceScore,
+                request.DisciplineScore,
+                request.Content),
+            cancellationToken);
+        var response = ApiContractMapper.Map(entry);
+
+        return CreatedAtAction(nameof(GetById), new { id = tradeId }, response);
+    }
+}

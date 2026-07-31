@@ -1,0 +1,156 @@
+namespace TradingCoach.Domain.Enums;
+
+public enum AccountType
+{
+    Personal,
+    PropFirmChallenge,
+    PropFirmEvaluation,
+    Funded,
+    Demo,
+}
+
+public enum TradeDirection
+{
+    Long,
+    Short,
+}
+
+public enum TradeStatus
+{
+    Open,
+    Closed,
+    Cancelled,
+}
+
+public enum TradingSession
+{
+    Unknown,
+    Asia,
+    London,
+    NewYorkAm,
+    NewYorkLunch,
+    NewYorkPm,
+}
+
+public enum MarketBias
+{
+    Unknown,
+    Bullish,
+    Bearish,
+    Neutral,
+}
+
+public enum ExecutionSide
+{
+    Buy,
+    Sell,
+}
+
+public enum ExecutionType
+{
+    Entry,
+    Exit,
+    StopLoss,
+    TakeProfit,
+    ScaleIn,
+    ScaleOut,
+    Unknown,
+}
+
+public enum JournalEntryType
+{
+    PreTrade,
+    DuringTrade,
+    PostTrade,
+    General,
+}
+
+public enum TraderEmotion
+{
+    Neutral,
+    Calm,
+    Confident,
+    Fearful,
+    Anxious,
+    Impatient,
+    Fomo,
+    Revenge,
+    Greedy,
+    Frustrated,
+    Overconfident,
+    Tired,
+}
+
+public enum ScreenshotType
+{
+    BeforeEntry,
+    DuringTrade,
+    AfterExit,
+    Analysis,
+    Other,
+}
+
+public enum ImportSource
+{
+    TradovateCsv,
+    NinjaTraderCsv,
+    InteractiveBrokersCsv,
+    Manual,
+    Unknown,
+}
+
+public enum ImportStatus
+{
+    Pending,
+    Processing,
+    Completed,
+    CompletedWithErrors,
+    Failed,
+}
+
+public enum WeeklyReviewStatus
+{
+    Pending,
+    CalculatingStatistics,
+    AwaitingAiAnalysis,
+    Completed,
+    Failed,
+}
+
+public enum WeeklyFindingType
+{
+    Strength,
+    Weakness,
+    RuleViolation,
+    BehavioralPattern,
+    RiskIssue,
+    SetupPerformance,
+    TimingPattern,
+    Recommendation,
+}
+
+public enum FindingSeverity
+{
+    Informational,
+    Low,
+    Medium,
+    High,
+    Critical,
+}
+
+public enum AgentType
+{
+    WeeklyTradingReview,
+    DailyMarketAnalysis,
+    TradeScreenshotAnalysis,
+    Unknown,
+}
+
+public enum AgentRunStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\TradingCoach.Application\TradingCoach.Application.csproj" />
+    <ProjectReference Include="..\TradingCoach.Contracts\TradingCoach.Contracts.csproj" />
+    <ProjectReference Include="..\TradingCoach.Infrastructure\TradingCoach.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.OpenApi" />
+  </ItemGroup>
+</Project>
