@@ -13,10 +13,10 @@ public sealed class TradingAccountServiceTests
     public async Task CreateAsyncPersistsAndReturnsTradingAccount()
     {
         var now = new DateTimeOffset(2026, 7, 31, 9, 30, 0, TimeSpan.Zero);
+        var userId = Guid.NewGuid();
         var dbContext = new FakeDbContext();
-        var service = new TradingAccountService(dbContext, new FakeClock(now));
+        var service = new TradingAccountService(dbContext, new FakeClock(now), new FakeCurrentUser(userId));
         var command = new CreateTradingAccountCommand(
-            Guid.NewGuid(),
             "Primary",
             "Tradovate",
             null,
@@ -32,11 +32,19 @@ public sealed class TradingAccountServiceTests
         result.CreatedAt.Should().Be(now);
         dbContext.Accounts.Should().ContainSingle(account => account.Id == result.Id);
         dbContext.SaveChangesCalls.Should().Be(1);
+        result.UserId.Should().Be(userId);
     }
 
     private sealed class FakeClock(DateTimeOffset now) : IClock
     {
         public DateTimeOffset UtcNow => now;
+    }
+
+    private sealed class FakeCurrentUser(Guid userId) : ICurrentUser
+    {
+        public bool IsAuthenticated => true;
+        public Guid UserId { get; } = userId;
+        public string? Email => "owner@example.test";
     }
 
     private sealed class FakeDbContext : ITradingCoachDbContext
@@ -49,14 +57,17 @@ public sealed class TradingAccountServiceTests
 
         public void AddTradingAccount(TradingAccount account) => Accounts.Add(account);
 
-        public Task<TradingAccount?> FindTradingAccountAsync(Guid id, CancellationToken cancellationToken) =>
-            Task.FromResult(Accounts.SingleOrDefault(account => account.Id == id));
+        public Task<TradingAccount?> FindTradingAccountAsync(
+            Guid id,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Accounts.SingleOrDefault(account => account.Id == id && account.UserId == userId));
 
         public Task<IReadOnlyList<TradingAccount>> ListTradingAccountsAsync(
-            Guid? userId,
+            Guid userId,
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<TradingAccount>>(
-                Accounts.Where(account => userId is null || account.UserId == userId).ToArray());
+                Accounts.Where(account => account.UserId == userId).ToArray());
 
         public void AddTrade(Trade trade) => Trades.Add(trade);
 
@@ -70,21 +81,94 @@ public sealed class TradingAccountServiceTests
 
         public Task<Trade?> FindTradeAsync(
             Guid id,
+            Guid userId,
             bool includeDetails,
             CancellationToken cancellationToken) =>
             Task.FromResult(Trades.SingleOrDefault(trade => trade.Id == id));
 
-        public Task<IReadOnlyList<Trade>> ListTradesAsync(
+        public Task<(IReadOnlyList<Trade> Items, int TotalCount)> ListTradesAsync(
+            Guid userId,
             Guid? tradingAccountId,
+            string? instrument,
+            TradeStatus? status,
+            int page,
+            int pageSize,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Trade>>(
+            Task.FromResult<(IReadOnlyList<Trade>, int)>((
                 Trades.Where(trade => tradingAccountId is null || trade.TradingAccountId == tradingAccountId)
-                    .ToArray());
+                    .ToArray(),
+                Trades.Count));
+
+        public void AddImportBatch(ImportBatch batch)
+        {
+        }
+
+        public void AddImportedExecution(ImportedExecution execution)
+        {
+        }
+
+        public void AddImportRowError(ImportRowError rowError)
+        {
+        }
+
+        public Task<ImportBatch?> FindImportBatchByHashAsync(
+            Guid tradingAccountId,
+            ImportSource source,
+            string fileHash,
+            CancellationToken cancellationToken) => Task.FromResult<ImportBatch?>(null);
+
+        public Task<ImportBatch?> FindImportBatchAsync(
+            Guid id,
+            Guid tradingAccountId,
+            Guid userId,
+            bool includeRows,
+            CancellationToken cancellationToken) => Task.FromResult<ImportBatch?>(null);
+
+        public Task<IReadOnlyList<ImportBatch>> ListImportBatchesAsync(
+            Guid tradingAccountId,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ImportBatch>>([]);
+
+        public Task<bool> SourceExecutionKeyExistsAsync(
+            Guid tradingAccountId,
+            string sourceExecutionKey,
+            CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<IReadOnlySet<string>> FindExistingSourceExecutionKeysAsync(
+            Guid tradingAccountId,
+            IReadOnlyCollection<string> sourceExecutionKeys,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+
+        public Task<ImportBatch?> FindImportBatchForProcessingAsync(
+            Guid importBatchId,
+            CancellationToken cancellationToken) => Task.FromResult<ImportBatch?>(null);
+
+        public Task<IReadOnlyList<ImportedExecution>> ListParsedExecutionsAsync(
+            Guid importBatchId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ImportedExecution>>([]);
+
+        public Task<IReadOnlyList<Trade>> ListOpenTradesForGroupingAsync(
+            Guid tradingAccountId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Trade>>([]);
+
+        public Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<ITradingCoachTransaction>(new FakeTransaction());
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
         {
             SaveChangesCalls++;
             return Task.FromResult(1);
+        }
+
+        private sealed class FakeTransaction : ITradingCoachTransaction
+        {
+            public Task CommitAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+            public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
 }

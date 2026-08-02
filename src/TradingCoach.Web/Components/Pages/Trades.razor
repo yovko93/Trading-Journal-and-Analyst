@@ -1,8 +1,167 @@
 @page "/trades"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+@inject ActiveAccountStore ActiveAccountStore
 
 <PageTitle>Trades | TradingCoach</PageTitle>
 
-<h1>Trades</h1>
-<div class="placeholder-card">
-    <p>The trade journal UI will appear here. The API already supports logical trades, executions, and journal entries.</p>
+<div class="page-heading">
+    <div>
+        <h1>Trades</h1>
+        <p class="muted">Logical positions generated from immutable broker executions.</p>
+    </div>
 </div>
+
+<section class="panel">
+    <div class="filter-bar">
+        <label>
+            Account
+            <select @bind="AccountFilter">
+                <option value="">All accounts</option>
+                @foreach (var account in Accounts)
+                {
+                    <option value="@account.Id">@account.Name</option>
+                }
+            </select>
+        </label>
+        <label>
+            Instrument
+            <input @bind="InstrumentFilter" placeholder="NQ" />
+        </label>
+        <label>
+            Status
+            <select @bind="StatusFilter">
+                <option value="">Open and closed</option>
+                <option value="Open">Open</option>
+                <option value="Closed">Closed</option>
+            </select>
+        </label>
+        <button class="primary compact" type="button" @onclick="ApplyFiltersAsync">Apply filters</button>
+    </div>
+
+    @if (ErrorMessage is not null)
+    {
+        <div class="alert error">@ErrorMessage</div>
+    }
+    else if (TradePage is null)
+    {
+        <p class="muted">Loading trades…</p>
+    }
+    else if (TradePage.Items.Count == 0)
+    {
+        <div class="empty-state">No trades match these filters. Import a Tradovate CSV to populate the journal.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="trade-table">
+                <thead>
+                    <tr><th>Instrument</th><th>Direction</th><th>Opened</th><th>Closed</th><th>Status</th><th>Quantity</th><th>Average entry</th><th>Average exit</th><th>Net P&amp;L</th><th>Fills</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var trade in TradePage.Items)
+                    {
+                        <tr class="clickable" @onclick="() => OpenTrade(trade.Id)">
+                            <td><strong>@trade.Instrument</strong><br /><small>@(trade.ContractSymbol ?? "root symbol")</small></td>
+                            <td><span class="direction @trade.Direction.ToString().ToLowerInvariant()">@trade.Direction</span></td>
+                            <td>@trade.OpenedAt.ToLocalTime().ToString("g")</td>
+                            <td>@(trade.ClosedAt?.ToLocalTime().ToString("g") ?? "—")</td>
+                            <td><span class="status @(trade.Status == TradeStatus.Closed ? "success" : "processing")">@trade.Status</span></td>
+                            <td>@trade.EnteredQuantity.ToString("0.####")</td>
+                            <td>@FormatPrice(trade.AverageEntryPrice)</td>
+                            <td>@FormatPrice(trade.AverageExitPrice)</td>
+                            <td class="@ProfitClass(trade.NetProfitLoss)">@FormatMoney(trade.NetProfitLoss)</td>
+                            <td>@trade.ExecutionCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button class="secondary" @onclick="PreviousAsync" disabled="@(TradePage.Page <= 1)">Previous</button>
+            <span>Page @TradePage.Page · @TradePage.TotalCount trades</span>
+            <button class="secondary" @onclick="NextAsync" disabled="@(TradePage.Page * TradePage.PageSize >= TradePage.TotalCount)">Next</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
+    private List<TradingAccountResponse> Accounts { get; set; } = [];
+    private PagedResponse<TradeResponse>? TradePage { get; set; }
+    private string AccountFilter { get; set; } = string.Empty;
+    private string InstrumentFilter { get; set; } = string.Empty;
+    private string StatusFilter { get; set; } = string.Empty;
+    private int Page { get; set; } = 1;
+    private string? ErrorMessage { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Accounts = (await ApiClient.GetAccountsAsync()).ToList();
+            var activeAccount = await ActiveAccountStore.GetAsync();
+            AccountFilter = activeAccount?.ToString("D") ?? string.Empty;
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        ErrorMessage = null;
+        try
+        {
+            Guid? accountId = Guid.TryParse(AccountFilter, out var parsedAccount) ? parsedAccount : null;
+            TradeStatus? status = Enum.TryParse<TradeStatus>(StatusFilter, out var parsedStatus)
+                ? parsedStatus
+                : null;
+            TradePage = await ApiClient.GetTradesAsync(
+                accountId,
+                InstrumentFilter,
+                status,
+                Page,
+                25);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        Page = 1;
+        await LoadAsync();
+    }
+
+    private async Task PreviousAsync()
+    {
+        Page = Math.Max(1, Page - 1);
+        await LoadAsync();
+    }
+
+    private async Task NextAsync()
+    {
+        Page++;
+        await LoadAsync();
+    }
+
+    private void OpenTrade(Guid tradeId) => Navigation.NavigateTo($"/trades/{tradeId:D}");
+
+    private static string FormatPrice(decimal? value) => value?.ToString("0.######") ?? "—";
+
+    private static string FormatMoney(decimal? value) => value is null ? "—" : $"{value.Value:C2}";
+
+    private static string ProfitClass(decimal? value) => value switch
+    {
+        > 0 => "profit",
+        < 0 => "loss",
+        _ => string.Empty,
+    };
+}

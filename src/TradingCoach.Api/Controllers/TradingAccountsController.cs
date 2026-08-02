@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TradingCoach.Api.Mapping;
 using TradingCoach.Application.Models;
@@ -8,6 +9,7 @@ using DomainEnums = TradingCoach.Domain.Enums;
 namespace TradingCoach.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/trading-accounts")]
 public sealed class TradingAccountsController(ITradingAccountService service) : ControllerBase
 {
@@ -20,7 +22,6 @@ public sealed class TradingAccountsController(ITradingAccountService service) : 
     {
         var account = await service.CreateAsync(
             new CreateTradingAccountCommand(
-                request.UserId,
                 request.Name,
                 request.Broker,
                 request.ExternalAccountId,
@@ -50,10 +51,9 @@ public sealed class TradingAccountsController(ITradingAccountService service) : 
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<TradingAccountResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TradingAccountResponse>>> List(
-        [FromQuery] Guid? userId,
         CancellationToken cancellationToken)
     {
-        var accounts = await service.ListAsync(userId, cancellationToken);
+        var accounts = await service.ListAsync(null, cancellationToken);
         return Ok(accounts.Select(ApiContractMapper.Map).ToArray());
     }
 }

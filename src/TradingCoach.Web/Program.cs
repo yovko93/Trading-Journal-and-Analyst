@@ -1,11 +1,22 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Components.Authorization;
 using TradingCoach.Web.Components;
+using TradingCoach.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
-builder.Services.AddRazorComponents();
+builder.Services
+    .AddRazorComponents()
+    .AddInteractiveServerComponents();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<SessionTokenStore>();
+builder.Services.AddScoped<ActiveAccountStore>();
+builder.Services.AddScoped<TradingCoachApiClient>();
+builder.Services.AddScoped<ApiAuthenticationStateProvider>();
+builder.Services.AddScoped<AuthenticationStateProvider>(provider =>
+    provider.GetRequiredService<ApiAuthenticationStateProvider>());
 
 var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
@@ -36,6 +47,10 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAntiforgery();
 app.MapStaticAssets();
-app.MapRazorComponents<App>();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode()
+    // The HTTP endpoint serves only the Blazor shell. Route authorization is
+    // evaluated inside the interactive circuit by ApiAuthenticationStateProvider.
+    .AllowAnonymous();
 
 await app.RunAsync();

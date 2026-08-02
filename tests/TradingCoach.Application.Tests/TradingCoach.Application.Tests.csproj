@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TradingCoach.Application\TradingCoach.Application.csproj" />
+    <ProjectReference Include="..\..\src\TradingCoach.Infrastructure\TradingCoach.Infrastructure.csproj" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -12,5 +13,8 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Fixtures\Tradovate\*.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

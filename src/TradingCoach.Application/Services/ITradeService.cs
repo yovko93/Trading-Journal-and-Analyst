@@ -8,9 +8,7 @@ public interface ITradeService
 
     Task<TradeModel?> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<TradeModel>> ListAsync(
-        Guid? tradingAccountId,
-        CancellationToken cancellationToken);
+    Task<PagedResult<TradeModel>> ListAsync(TradeQuery query, CancellationToken cancellationToken);
 
     Task<TradeExecutionModel> AddExecutionAsync(
         Guid tradeId,

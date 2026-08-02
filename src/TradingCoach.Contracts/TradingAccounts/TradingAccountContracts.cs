@@ -5,8 +5,6 @@ namespace TradingCoach.Contracts.TradingAccounts;
 
 public sealed record CreateTradingAccountRequest
 {
-    public Guid UserId { get; init; }
-
     [Required]
     [StringLength(120)]
     public required string Name { get; init; }

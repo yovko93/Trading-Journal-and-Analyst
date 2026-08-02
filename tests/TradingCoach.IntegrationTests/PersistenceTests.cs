@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using TradingCoach.Domain.Entities;
 using TradingCoach.Domain.Enums;
+using TradingCoach.Infrastructure.Identity;
 
 namespace TradingCoach.IntegrationTests;
 
@@ -19,15 +20,17 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         var appliedMigrations = await dbContext.Database.GetAppliedMigrationsAsync();
 
         pendingMigrations.Should().BeEmpty();
-        appliedMigrations.Should().ContainSingle(migration =>
+        appliedMigrations.Should().Contain(migration =>
             migration.EndsWith("InitialTradingJournalSchema", StringComparison.Ordinal));
+        appliedMigrations.Should().Contain(migration =>
+            migration.EndsWith("AddIdentityAndBrokerImportWorkflow", StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task TradingAccountCanBePersistedAndRetrieved()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var account = CreateAccount();
+        var account = CreateAccount(dbContext);
 
         dbContext.TradingAccounts.Add(account);
         await dbContext.SaveChangesAsync();
@@ -42,7 +45,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
     public async Task TradeWithExecutionCanBePersistedAndRetrieved()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var account = CreateAccount();
+        var account = CreateAccount(dbContext);
         var trade = CreateTrade(account.Id);
         trade.AddExecution(
             new TradeExecution(
@@ -74,7 +77,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
     public async Task TradeTagCompositeKeyRejectsDuplicatePair()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var account = CreateAccount();
+        var account = CreateAccount(dbContext);
         var trade = CreateTrade(account.Id);
         var tag = new Tag(account.UserId, "A+ Setup", null, Now);
         dbContext.AddRange(account, trade, tag, new TradeTag(trade.Id, tag.Id, Now));
@@ -91,7 +94,9 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
     public async Task TagNameIsUniquePerUserCaseInsensitively()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var userId = Guid.NewGuid();
+        var user = CreateUser();
+        dbContext.Users.Add(user);
+        var userId = user.Id;
         dbContext.Tags.Add(new Tag(userId, "Patience", null, Now));
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
@@ -102,9 +107,12 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await act.Should().ThrowAsync<DbUpdateException>();
     }
 
-    private static TradingAccount CreateAccount() =>
-        new(
-            Guid.NewGuid(),
+    private static TradingAccount CreateAccount(TradingCoach.Infrastructure.Persistence.TradingCoachDbContext dbContext)
+    {
+        var user = CreateUser();
+        dbContext.Users.Add(user);
+        return new(
+            user.Id,
             $"Integration {Guid.NewGuid():N}",
             "Test Broker",
             null,
@@ -113,6 +121,14 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
             null,
             true,
             Now);
+    }
+
+    private static ApplicationUser CreateUser() =>
+        new()
+        {
+            UserName = $"integration-{Guid.NewGuid():N}@example.test",
+            Email = $"integration-{Guid.NewGuid():N}@example.test",
+        };
 
     private static Trade CreateTrade(Guid accountId) =>
         new(

@@ -1,11 +1,15 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TradingCoach.Application.Abstractions;
 using TradingCoach.Domain.Entities;
+using TradingCoach.Domain.Enums;
+using TradingCoach.Infrastructure.Identity;
 
 namespace TradingCoach.Infrastructure.Persistence;
 
 public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext> options)
-    : DbContext(options), ITradingCoachDbContext
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), ITradingCoachDbContext
 {
     public DbSet<TradingAccount> TradingAccounts => Set<TradingAccount>();
 
@@ -23,6 +27,10 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
 
+    public DbSet<ImportedExecution> ImportedExecutions => Set<ImportedExecution>();
+
+    public DbSet<ImportRowError> ImportRowErrors => Set<ImportRowError>();
+
     public DbSet<WeeklyReview> WeeklyReviews => Set<WeeklyReview>();
 
     public DbSet<WeeklyReviewFinding> WeeklyReviewFindings => Set<WeeklyReviewFinding>();
@@ -33,20 +41,23 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
 
-    public Task<TradingAccount?> FindTradingAccountAsync(Guid id, CancellationToken cancellationToken) =>
-        TradingAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
+    public Task<TradingAccount?> FindTradingAccountAsync(
+        Guid id,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        TradingAccounts.SingleOrDefaultAsync(
+            account => account.Id == id && account.UserId == userId,
+            cancellationToken);
 
     public async Task<IReadOnlyList<TradingAccount>> ListTradingAccountsAsync(
-        Guid? userId,
+        Guid userId,
         CancellationToken cancellationToken)
     {
-        var query = TradingAccounts.AsNoTracking();
-        if (userId is not null)
-        {
-            query = query.Where(account => account.UserId == userId);
-        }
-
-        return await query.OrderBy(account => account.Name).ToListAsync(cancellationToken);
+        return await TradingAccounts
+            .AsNoTracking()
+            .Where(account => account.UserId == userId)
+            .OrderBy(account => account.Name)
+            .ToListAsync(cancellationToken);
     }
 
     public void AddTrade(Trade trade) => Trades.Add(trade);
@@ -58,6 +69,7 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public Task<Trade?> FindTradeAsync(
         Guid id,
+        Guid userId,
         bool includeDetails,
         CancellationToken cancellationToken)
     {
@@ -73,15 +85,23 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
                 .AsSplitQuery();
         }
 
-        return query.SingleOrDefaultAsync(trade => trade.Id == id, cancellationToken);
+        return query.SingleOrDefaultAsync(
+            trade => trade.Id == id && trade.TradingAccount!.UserId == userId,
+            cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Trade>> ListTradesAsync(
+    public async Task<(IReadOnlyList<Trade> Items, int TotalCount)> ListTradesAsync(
+        Guid userId,
         Guid? tradingAccountId,
+        string? instrument,
+        TradeStatus? status,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken)
     {
         var query = Trades
             .AsNoTracking()
+            .Where(trade => trade.TradingAccount!.UserId == userId)
             .Include(trade => trade.Executions)
             .Include(trade => trade.JournalEntries)
             .AsSplitQuery();
@@ -91,11 +111,160 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             query = query.Where(trade => trade.TradingAccountId == tradingAccountId);
         }
 
-        return await query.OrderByDescending(trade => trade.OpenedAt).ToListAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(instrument))
+        {
+            var normalizedInstrument = instrument.Trim().ToUpperInvariant();
+            query = query.Where(trade => trade.Instrument == normalizedInstrument);
+        }
+
+        if (status is not null)
+        {
+            query = query.Where(trade => trade.Status == status);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(trade => trade.OpenedAt)
+            .ThenBy(trade => trade.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return (items, totalCount);
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public void AddImportBatch(ImportBatch batch) => ImportBatches.Add(batch);
+
+    public void AddImportedExecution(ImportedExecution execution) => ImportedExecutions.Add(execution);
+
+    public void AddImportRowError(ImportRowError rowError) => ImportRowErrors.Add(rowError);
+
+    public Task<ImportBatch?> FindImportBatchByHashAsync(
+        Guid tradingAccountId,
+        ImportSource source,
+        string fileHash,
+        CancellationToken cancellationToken) =>
+        ImportBatches.AsNoTracking().SingleOrDefaultAsync(
+            batch => batch.TradingAccountId == tradingAccountId
+                && batch.Source == source
+                && batch.FileHash == fileHash
+                && batch.Status != ImportStatus.Failed,
+            cancellationToken);
+
+    public Task<ImportBatch?> FindImportBatchAsync(
+        Guid id,
+        Guid tradingAccountId,
+        Guid userId,
+        bool includeRows,
+        CancellationToken cancellationToken)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(TradingCoachDbContext).Assembly);
+        IQueryable<ImportBatch> query = ImportBatches.AsNoTracking();
+        if (includeRows)
+        {
+            query = query
+                .Include(batch => batch.ImportedExecutions)
+                .Include(batch => batch.RowErrors)
+                .AsSplitQuery();
+        }
+
+        return query.SingleOrDefaultAsync(
+            batch => batch.Id == id
+                && batch.TradingAccountId == tradingAccountId
+                && batch.TradingAccount!.UserId == userId,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ImportBatch>> ListImportBatchesAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        await ImportBatches
+            .AsNoTracking()
+            .Where(batch => batch.TradingAccountId == tradingAccountId
+                && batch.TradingAccount!.UserId == userId)
+            .OrderByDescending(batch => batch.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    public Task<bool> SourceExecutionKeyExistsAsync(
+        Guid tradingAccountId,
+        string sourceExecutionKey,
+        CancellationToken cancellationToken) =>
+        ImportedExecutions.AnyAsync(
+            execution => execution.TradingAccountId == tradingAccountId
+                && execution.SourceExecutionKey == sourceExecutionKey
+                && execution.Status != ImportedExecutionStatus.Duplicate,
+            cancellationToken);
+
+    public async Task<IReadOnlySet<string>> FindExistingSourceExecutionKeysAsync(
+        Guid tradingAccountId,
+        IReadOnlyCollection<string> sourceExecutionKeys,
+        CancellationToken cancellationToken)
+    {
+        if (sourceExecutionKeys.Count == 0)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        var keys = await ImportedExecutions
+            .AsNoTracking()
+            .Where(execution => execution.TradingAccountId == tradingAccountId
+                && sourceExecutionKeys.Contains(execution.SourceExecutionKey)
+                && execution.Status != ImportedExecutionStatus.Duplicate)
+            .Select(execution => execution.SourceExecutionKey)
+            .ToListAsync(cancellationToken);
+        return keys.ToHashSet(StringComparer.Ordinal);
+    }
+
+    public Task<ImportBatch?> FindImportBatchForProcessingAsync(
+        Guid importBatchId,
+        CancellationToken cancellationToken) =>
+        ImportBatches.SingleOrDefaultAsync(batch => batch.Id == importBatchId, cancellationToken);
+
+    public async Task<IReadOnlyList<ImportedExecution>> ListParsedExecutionsAsync(
+        Guid importBatchId,
+        CancellationToken cancellationToken) =>
+        await ImportedExecutions
+            .Where(execution => execution.ImportBatchId == importBatchId
+                && execution.Status == ImportedExecutionStatus.Parsed)
+            .OrderBy(execution => execution.ExecutedAt)
+            .ThenBy(execution => execution.SourceRowNumber)
+            .ThenBy(execution => execution.SourceExecutionKey)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Trade>> ListOpenTradesForGroupingAsync(
+        Guid tradingAccountId,
+        CancellationToken cancellationToken) =>
+        await Trades
+            .Include(trade => trade.Executions)
+            .Where(trade => trade.TradingAccountId == tradingAccountId
+                && trade.Status == TradeStatus.Open)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+    public async Task<ITradingCoachTransaction> BeginTransactionAsync(
+        CancellationToken cancellationToken) =>
+        new EfTradingCoachTransaction(await Database.BeginTransactionAsync(cancellationToken));
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.Entity<ApplicationUser>().ToTable("identity_users");
+        builder.Entity<IdentityRole<Guid>>().ToTable("identity_roles");
+        builder.Entity<IdentityUserClaim<Guid>>().ToTable("identity_user_claims");
+        builder.Entity<IdentityUserRole<Guid>>().ToTable("identity_user_roles");
+        builder.Entity<IdentityUserLogin<Guid>>().ToTable("identity_user_logins");
+        builder.Entity<IdentityRoleClaim<Guid>>().ToTable("identity_role_claims");
+        builder.Entity<IdentityUserToken<Guid>>().ToTable("identity_user_tokens");
+        builder.ApplyConfigurationsFromAssembly(typeof(TradingCoachDbContext).Assembly);
+
+        builder.Entity<TradingAccount>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(account => account.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Tag>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(tag => tag.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

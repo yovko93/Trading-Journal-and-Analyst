@@ -2,53 +2,126 @@
 
 ## Modular monolith
 
-TradingCoach starts as a modular monolith because the journal, review engine, and market-analysis features share a domain and operational lifecycle but do not yet justify distributed deployment. One solution keeps transactions, migrations, local development, and refactoring straightforward while project boundaries prevent accidental coupling. A component can be extracted later if its scaling or release needs become independently measurable.
+TradingCoach remains a .NET 10 modular monolith. Journal writes, broker imports, and Identity share a transactional PostgreSQL boundary, while project references keep framework and transport concerns outside the domain.
 
-## Dependency direction
+```text
+Web/API/Worker -> Infrastructure -> Application -> Domain
+          API -> Contracts
+```
 
-The domain is the center and references no application framework or persistence package. Application references Domain and defines use cases plus the `ITradingCoachDbContext` and `IClock` ports. Infrastructure references Application and Domain to provide PostgreSQL/EF Core and system-time adapters. API, Web, and Worker are hosts. Contracts remains transport-focused, and API maps between contract enums/models and application models.
+The Domain has no EF, HTTP, Identity, CSV, or hosting dependencies. Application owns use cases and ports. Infrastructure implements Identity persistence, EF Core, PostgreSQL, CsvHelper parsing, symbol normalization, and futures specifications. API and Web remain separately hosted composition roots.
 
-This direction prevents HTTP, EF Core, PostgreSQL, or future AI SDK details from becoming domain concerns.
+## Identity integration
 
-## Domain boundaries
+`TradingCoachDbContext` derives from `IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>`, so Identity and journal changes share one database and migration history. Identity tables use explicit snake-case names. `ApplicationUser` extends `IdentityUser<Guid>` with creation and last-login timestamps without exposing hashes, stamps, or token internals.
 
-The initial journal model has these boundaries:
+The API uses `AddIdentityApiEndpoints<ApplicationUser>` for framework bearer access/refresh tokens and Identity's password hashing and lockout behavior. The exact authentication surface is `/api/auth/register`, `/login`, `/refresh`, `/logout`, and `/me`.
 
-- `TradingAccount` is the ownership and reporting boundary for trades, imports, and weekly reviews.
-- `Trade` is a logical trading decision and aggregate for executions, journal entries, screenshots, and tags.
-- `ImportBatch` records import lifecycle and reconciliation counts without assuming a parser or broker API.
-- `WeeklyReview` owns generated findings. Each finding can cite trades through `WeeklyReviewTradeReference`.
-- `AgentRun` is provider-neutral operational metadata for future auditable agent execution.
+Application code depends only on `ICurrentUser`. `HttpCurrentUser` lives at the API boundary and resolves claims from `HttpContext`. This prevents HTTP dependencies from flowing inward.
 
-Tags are user-scoped, not account-scoped, so a user's taxonomy can span multiple accounts. Their persisted normalized name enforces case-insensitive uniqueness per user consistently across queries and constraints.
+The separate Blazor app stores opaque access and refresh tokens in browser session storage. Authentication-dependent interactive components disable prerendering, attach bearer tokens to API requests, and attempt a refresh after `401`. Tokens are not logged, persisted in local storage, or placed in URLs.
 
-## Logical trades and executions
+## Authenticated ownership boundary
 
-A logical trade can scale in, scale out, and receive partial broker fills. A single entry and exit price would discard that source evidence and make commission, fee, quantity, and timing reconciliation unreliable. `TradeExecution` therefore stores every fill with decimal price/quantity and an explicit execution role. Average entry/exit prices and realized statistics will later be calculated from these fills rather than treated as authoritative input.
+`TradingAccount.UserId` is set from `ICurrentUser`, never from a request payload. Account queries filter by user. Trade ownership is resolved through its account. Import routes validate the account and user together. Writes to executions and journal entries first resolve an owned trade.
 
-The aggregate prevents trade direction from changing once executions exist, avoiding reinterpretation of already-recorded evidence.
+Both controllers and Application services enforce the boundary: `[Authorize]` gives an early `401`, while scoped use cases prevent accidental unprotected composition elsewhere. An unowned ID resolves to `null` and becomes `404`, avoiding a resource-existence side channel.
 
-## Traceable AI findings
+Identity foreign keys restrict deletion of users that own accounts or tags. Account-to-trade/import history relationships also restrict deletion. Audit history is not removed by an accidental account cascade.
 
-`WeeklyReviewTradeReference` links a review finding to each supporting trade with a composite key. Future AI output must be converted into structured findings and citations instead of being saved only as prose. This makes conclusions inspectable, lets the UI navigate from advice to evidence, and supports later evaluation of prompt/model versions recorded by `AgentRun`.
+For an upgrade from milestone one, the migration inserts locked placeholder Identity rows for synthetic account/tag owner IDs before adding foreign keys. They have no login credentials. This preserves disposable legacy evidence without assigning it to a newly registered user or weakening the ownership boundary.
 
-`RawAnalysisJson` is retained as an audit payload, but structured findings and references remain the product-facing source of truth.
+## Immutable imported executions
 
-## Persistence decisions
+`ImportBatch` represents one file operation. `ImportedExecution` represents one successfully normalized broker fact. Source fields—instrument, contract, side, price, quantity, time, costs, external IDs, canonical key, row hash, and raw JSON—have no mutation API. Only processing outcome metadata can transition once from `Parsed` to `Grouped`, `Duplicate`, or `Skipped`.
 
-- PostgreSQL `timestamptz` values receive UTC-normalized `DateTimeOffset` values.
-- Prices use precision `(18,6)`, quantities `(18,4)`, money `(18,2)`, and ratios/percentages `(10,4)`.
-- Join entities have composite primary keys.
-- Account-to-history relationships restrict deletion; aggregate-owned details cascade intentionally.
-- Frequently used account/date, instrument/date, type/date, and normalized-name paths are indexed.
-- The initial migration is named `InitialTradingJournalSchema`.
+Invalid CSV rows are retained separately as `ImportRowError` because a row missing required facts cannot honestly be represented as a normalized execution. Both record types feed the same paginated row API.
 
-## Extension points
+Imported facts and journal projections are deliberately separate:
 
-- Broker import: add parser implementations and an orchestration service around `ImportBatch`; parsers should emit normalized execution candidates without depending on EF entities.
-- AI providers: add an application port for provider calls and Infrastructure adapters. Persist `AgentRun` metadata and require structured outputs to cite trade IDs.
-- Market data: add a provider-neutral market-data port and separate analysis domain. Do not attach provider payloads directly to journal entities.
-- Scheduling: host future orchestrators in `TradingCoach.Worker`. The current background service waits for cancellation and performs no polling.
-- Screenshots: add an object-storage port while keeping `TradeScreenshot.StoragePath` provider-neutral.
+- broker facts provide auditability and idempotency
+- `Trade` and `TradeExecution` provide editable journal/reporting projections
+- future correction or rebuild work can create a new projection without rewriting source evidence
 
-Authentication and user resolution should be introduced before exposing journal writes beyond trusted local development. API request `UserId` fields are temporary milestone scaffolding, not an authorization design.
+`TradeExecution.ImportedExecutionId` creates a one-to-many trace from one imported fill to generated fragments. `ImportedExecution.TradeExecutionId` identifies the primary fragment for ordinary navigation. Restrictive delete rules protect source history and prevent cascade cycles.
+
+## Import batch lifecycle
+
+The synchronous MVP workflow uses an explicit database transaction:
+
+1. authenticate and resolve the owned account
+2. buffer the bounded stream once while calculating SHA-256
+3. find an existing non-failed batch by account, source, and file hash
+4. insert a `Processing` batch
+5. parse valid rows and row errors independently
+6. calculate canonical source keys and mark execution duplicates
+7. persist normalized facts
+8. deterministically group remaining rows
+9. update counters and finish as `Completed`, `CompletedWithErrors`, or `Failed`
+10. commit
+
+A fatal readable-document error is persisted as a failed batch where the database remains available. Handled row errors never leave a batch in `Processing`.
+
+## File and execution idempotency
+
+File hash is SHA-256 over exact uploaded bytes, independent of filename. PostgreSQL enforces a filtered unique index on `(trading_account_id, source, file_hash)` for non-failed batches.
+
+`SourceExecutionKey` is another SHA-256 value:
+
+- with external ID: account + source + external execution ID
+- without external ID: account + source + contract/instrument + side + normalized decimal quantity/price/costs + UTC timestamp + optional order ID
+
+Canonical values use invariant culture. Duplicate outcomes remain in the row ledger but are excluded from the filtered uniqueness constraint; the first non-duplicate fact remains database-unique across requests and process restarts.
+
+## Tradovate parsing
+
+The Application defines `IBrokerTradeFileParser`; Infrastructure implements `TradovateCsvTradeFileParser` with CsvHelper. Header matching is alias-based after case, whitespace, and punctuation normalization. Conflicting semantic matches are fatal instead of guessed. Individual validation failures do not discard valid rows.
+
+`IInstrumentNormalizer` preserves a normalized futures root and exact contract. Timestamp normalization never uses the server's local zone: offsets are honored, and naive timestamps require an explicit source time zone with DST ambiguity/gap checks.
+
+## Deterministic logical-trade projection
+
+Rows partition by account and contract (falling back to root instrument), then sort by execution UTC time, source row, and source key. Buy quantity is positive and sell quantity is negative.
+
+- flat → non-zero creates an `Entry`
+- same sign increases exposure as `ScaleIn`
+- opposite sign below open quantity is `ScaleOut`
+- exact opposite quantity is `Exit`
+- oversized opposite quantity splits into closing and reversed opening fragments
+
+Reversal commission and fees are allocated in proportion to fragment quantity. Both fragments retain the imported source ID. The implementation never drops the residual quantity.
+
+Existing open imported trades seed the signed position. A new execution before that trade's latest execution becomes `OUT_OF_ORDER_EXECUTION`. Automatic historical rebuilding is deferred because existing trades may contain journal entries, tags, screenshots, or user corrections; silently replacing those projections would be destructive.
+
+## Trade calculations
+
+Executions remain authoritative. Average entry and exit are weighted response values, not single prices stored on `Trade`. Realized P&L uses chronological average-open-cost arithmetic and decimal values. Commission and fees are subtracted from gross P&L.
+
+`IFuturesContractSpecificationProvider` centralizes USD point values for NQ (20), MNQ (2), ES (50), MES (5), YM (5), and MYM (0.50). Unknown instruments remain groupable and expose `null` gross/net P&L instead of an invented multiplier.
+
+## Persistence and query design
+
+- PostgreSQL `timestamptz` receives UTC `DateTimeOffset`
+- prices `(18,6)`, quantities `(18,4)`, imported costs `(18,6)`, journal money `(18,2)`
+- JSON audit payloads use `jsonb`
+- file and source-key uniqueness is database-backed
+- batch/status/date, imported row, account/contract/time, trade account/contract/time, and open-trade paths are indexed
+- trade list queries include executions in a split query, filter/page in PostgreSQL, and calculate DTO statistics without N+1 calls
+- row and trade page sizes are bounded to 100
+
+The migrations are `InitialTradingJournalSchema` and `AddIdentityAndBrokerImportWorkflow`.
+
+## Security and reliability
+
+- multipart requests and browser file reads are limited to 20 MB by default
+- extension is validated in addition to content handling; content type is not trusted
+- filenames are reduced to their final path segment before storage/display
+- raw CSV values are serialized data, never HTML or executable spreadsheet content
+- Problem Details hides production exception details
+- bearer tokens are never logged
+- cancellation flows through parsing, database calls, and HTTP handlers
+- imports use explicit transaction boundaries and durable constraints rather than process-memory idempotency
+
+## Deferred extension points
+
+Safe projection rebuilding, other CSV parsers, broker APIs, market data, AI, weekly review generation, charts, scheduling, screenshots UI, and automatic order execution remain separate future milestones.

@@ -108,6 +108,15 @@ public enum ImportStatus
     Failed,
 }
 
+public enum ImportedExecutionStatus
+{
+    Parsed,
+    Duplicate,
+    Grouped,
+    Skipped,
+    Failed,
+}
+
 public enum WeeklyReviewStatus
 {
     Pending,

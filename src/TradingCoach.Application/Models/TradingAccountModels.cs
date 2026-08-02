@@ -3,7 +3,6 @@ using TradingCoach.Domain.Enums;
 namespace TradingCoach.Application.Models;
 
 public sealed record CreateTradingAccountCommand(
-    Guid UserId,
     string Name,
     string Broker,
     string? ExternalAccountId,

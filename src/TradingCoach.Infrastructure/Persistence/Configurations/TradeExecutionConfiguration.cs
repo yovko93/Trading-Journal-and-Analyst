@@ -25,6 +25,7 @@ internal sealed class TradeExecutionConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(execution => execution.Fees).HasPrecision(18, 2);
         builder.Property(execution => execution.ExecutionType).HasConversion<string>().HasMaxLength(24);
         builder.HasIndex(execution => new { execution.TradeId, execution.ExecutedAt });
+        builder.HasIndex(execution => execution.ImportedExecutionId);
         builder.HasIndex(execution => new { execution.TradeId, execution.ExternalExecutionId })
             .IsUnique()
             .HasFilter("external_execution_id IS NOT NULL");

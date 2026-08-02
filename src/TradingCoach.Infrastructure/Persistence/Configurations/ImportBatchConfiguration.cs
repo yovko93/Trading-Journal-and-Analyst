@@ -20,8 +20,9 @@ internal sealed class ImportBatchConfiguration : IEntityTypeConfiguration<Import
         builder.Property(batch => batch.Status).HasConversion<string>().HasMaxLength(32);
         builder.Property(batch => batch.ErrorSummary).HasMaxLength(4000);
         builder.HasIndex(batch => new { batch.TradingAccountId, batch.CreatedAt });
-        builder.HasIndex(batch => new { batch.TradingAccountId, batch.FileHash })
+        builder.HasIndex(batch => batch.Status);
+        builder.HasIndex(batch => new { batch.TradingAccountId, batch.Source, batch.FileHash })
             .IsUnique()
-            .HasFilter("file_hash IS NOT NULL");
+            .HasFilter("file_hash IS NOT NULL AND status <> 'Failed'");
     }
 }

@@ -1,13 +1,17 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TradingCoach.Api.Mapping;
 using TradingCoach.Application.Models;
 using TradingCoach.Application.Services;
 using TradingCoach.Contracts.Trades;
+using TradingCoach.Contracts.Importing;
+using ContractTradeStatus = TradingCoach.Contracts.Enums.TradeStatus;
 using DomainEnums = TradingCoach.Domain.Enums;
 
 namespace TradingCoach.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/trades")]
 public sealed class TradesController(ITradeService service) : ControllerBase
 {
@@ -17,7 +21,7 @@ public sealed class TradesController(ITradeService service) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TradeResponse>> Create(
         CreateTradeRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         var trade = await service.CreateAsync(
             new CreateTradeCommand(
@@ -52,13 +56,28 @@ public sealed class TradesController(ITradeService service) : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType<IReadOnlyList<TradeResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<TradeResponse>>> List(
+    [ProducesResponseType<PagedResponse<TradeResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResponse<TradeResponse>>> List(
         [FromQuery] Guid? tradingAccountId,
-        CancellationToken cancellationToken)
+        [FromQuery] string? instrument,
+        [FromQuery] ContractTradeStatus? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default)
     {
-        var trades = await service.ListAsync(tradingAccountId, cancellationToken);
-        return Ok(trades.Select(ApiContractMapper.Map).ToArray());
+        var trades = await service.ListAsync(
+            new TradeQuery(
+                tradingAccountId,
+                instrument,
+                status is null ? null : (DomainEnums.TradeStatus)status,
+                page,
+                pageSize),
+            cancellationToken);
+        return Ok(new PagedResponse<TradeResponse>(
+            trades.Items.Select(ApiContractMapper.Map).ToArray(),
+            trades.Page,
+            trades.PageSize,
+            trades.TotalCount));
     }
 
     [HttpPost("{tradeId:guid}/executions")]

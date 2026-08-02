@@ -34,6 +34,13 @@ public sealed record AddTradeJournalEntryCommand(
     int? DisciplineScore,
     string Content);
 
+public sealed record TradeQuery(
+    Guid? TradingAccountId,
+    string? Instrument,
+    TradeStatus? Status,
+    int Page,
+    int PageSize);
+
 public sealed record TradeExecutionModel(
     Guid Id,
     string? ExternalExecutionId,
@@ -72,6 +79,12 @@ public sealed record TradeModel(
     decimal? NetProfitLoss,
     decimal? Commission,
     decimal? Fees,
+    decimal? AverageEntryPrice,
+    decimal? AverageExitPrice,
+    decimal EnteredQuantity,
+    decimal ExitedQuantity,
+    decimal OpenQuantity,
+    int ExecutionCount,
     decimal? RMultiple,
     TradingSession Session,
     MarketBias HigherTimeframeBias,

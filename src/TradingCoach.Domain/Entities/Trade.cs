@@ -144,8 +144,8 @@ public sealed class Trade
 
     public void Close(
         DateTimeOffset closedAt,
-        decimal grossProfitLoss,
-        decimal netProfitLoss,
+        decimal? grossProfitLoss,
+        decimal? netProfitLoss,
         decimal commission,
         decimal fees,
         decimal? rMultiple,
@@ -164,6 +164,20 @@ public sealed class Trade
         Fees = Guard.NonNegative(fees, nameof(fees));
         RMultiple = rMultiple;
         Status = TradeStatus.Closed;
+        UpdatedAt = Guard.Utc(updatedAt);
+    }
+
+    public void UpdateCalculatedValues(
+        decimal? grossProfitLoss,
+        decimal? netProfitLoss,
+        decimal commission,
+        decimal fees,
+        DateTimeOffset updatedAt)
+    {
+        GrossProfitLoss = grossProfitLoss;
+        NetProfitLoss = netProfitLoss;
+        Commission = Guard.NonNegative(commission, nameof(commission));
+        Fees = Guard.NonNegative(fees, nameof(fees));
         UpdatedAt = Guard.Utc(updatedAt);
     }
 }

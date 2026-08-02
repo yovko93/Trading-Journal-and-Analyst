@@ -37,6 +37,7 @@ internal sealed class TradingAccountConfiguration : IEntityTypeConfiguration<Tra
 
         builder.Navigation(account => account.Trades).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(account => account.ImportBatches).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(account => account.ImportedExecutions).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(account => account.WeeklyReviews).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

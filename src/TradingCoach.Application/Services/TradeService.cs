@@ -7,13 +7,18 @@ namespace TradingCoach.Application.Services;
 
 internal sealed class TradeService(
     ITradingCoachDbContext dbContext,
-    IClock clock) : ITradeService
+    IClock clock,
+    ICurrentUser currentUser,
+    TradeStatisticsCalculator statisticsCalculator) : ITradeService
 {
     public async Task<TradeModel> CreateAsync(
         CreateTradeCommand command,
         CancellationToken cancellationToken)
     {
-        var account = await dbContext.FindTradingAccountAsync(command.TradingAccountId, cancellationToken);
+        var account = await dbContext.FindTradingAccountAsync(
+            command.TradingAccountId,
+            GetRequiredUserId(),
+            cancellationToken);
         if (account is null)
         {
             throw new EntityNotFoundException(nameof(TradingAccount), command.TradingAccountId);
@@ -42,16 +47,29 @@ internal sealed class TradeService(
 
     public async Task<TradeModel?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var trade = await dbContext.FindTradeAsync(id, includeDetails: true, cancellationToken);
+        var trade = await dbContext.FindTradeAsync(
+            id,
+            GetRequiredUserId(),
+            includeDetails: true,
+            cancellationToken);
         return trade is null ? null : Map(trade);
     }
 
-    public async Task<IReadOnlyList<TradeModel>> ListAsync(
-        Guid? tradingAccountId,
+    public async Task<PagedResult<TradeModel>> ListAsync(
+        TradeQuery query,
         CancellationToken cancellationToken)
     {
-        var trades = await dbContext.ListTradesAsync(tradingAccountId, cancellationToken);
-        return trades.Select(Map).ToArray();
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var (trades, totalCount) = await dbContext.ListTradesAsync(
+            GetRequiredUserId(),
+            query.TradingAccountId,
+            query.Instrument,
+            query.Status,
+            page,
+            pageSize,
+            cancellationToken);
+        return new(trades.Select(Map).ToArray(), page, pageSize, totalCount);
     }
 
     public async Task<TradeExecutionModel> AddExecutionAsync(
@@ -100,11 +118,27 @@ internal sealed class TradeService(
     }
 
     private async Task<Trade> FindTradeForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
-        await dbContext.FindTradeAsync(id, includeDetails: true, cancellationToken)
+        await dbContext.FindTradeAsync(id, GetRequiredUserId(), includeDetails: true, cancellationToken)
         ?? throw new EntityNotFoundException(nameof(Trade), id);
 
-    private static TradeModel Map(Trade trade) =>
-        new(
+    private Guid GetRequiredUserId() => currentUser.IsAuthenticated
+        ? currentUser.UserId
+        : throw new UnauthenticatedUserException();
+
+    private TradeModel Map(Trade trade)
+    {
+        var statistics = statisticsCalculator.Calculate(
+            trade.Instrument,
+            trade.Direction,
+            trade.Executions.Select(execution => new TradeCalculationExecution(
+                execution.Side,
+                execution.ExecutionType,
+                execution.Price,
+                execution.Quantity,
+                execution.Commission,
+                execution.Fees,
+                execution.ExecutedAt)).ToArray());
+        return new(
             trade.Id,
             trade.TradingAccountId,
             trade.Instrument,
@@ -120,6 +154,12 @@ internal sealed class TradeService(
             trade.NetProfitLoss,
             trade.Commission,
             trade.Fees,
+            statistics.AverageEntryPrice,
+            statistics.AverageExitPrice,
+            statistics.EnteredQuantity,
+            statistics.ExitedQuantity,
+            statistics.OpenQuantity,
+            statistics.ExecutionCount,
             trade.RMultiple,
             trade.Session,
             trade.HigherTimeframeBias,
@@ -130,6 +170,7 @@ internal sealed class TradeService(
             trade.UpdatedAt,
             trade.Executions.Select(Map).ToArray(),
             trade.JournalEntries.Select(Map).ToArray());
+    }
 
     private static TradeExecutionModel Map(TradeExecution execution) =>
         new(

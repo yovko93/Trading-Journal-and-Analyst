@@ -22,6 +22,168 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("normalized_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_roles");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex");
+
+                    b.ToTable("identity_roles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("text")
+                        .HasColumnName("claim_type");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("text")
+                        .HasColumnName("claim_value");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_role_claims");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_identity_role_claims_role_id");
+
+                    b.ToTable("identity_role_claims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("text")
+                        .HasColumnName("claim_type");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("text")
+                        .HasColumnName("claim_value");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_user_claims");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_identity_user_claims_user_id");
+
+                    b.ToTable("identity_user_claims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.Property<string>("LoginProvider")
+                        .HasColumnType("text")
+                        .HasColumnName("login_provider");
+
+                    b.Property<string>("ProviderKey")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_key");
+
+                    b.Property<string>("ProviderDisplayName")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_display_name");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("LoginProvider", "ProviderKey")
+                        .HasName("pk_identity_user_logins");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_identity_user_logins_user_id");
+
+                    b.ToTable("identity_user_logins", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("UserId", "RoleId")
+                        .HasName("pk_identity_user_roles");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_identity_user_roles_role_id");
+
+                    b.ToTable("identity_user_roles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("LoginProvider")
+                        .HasColumnType("text")
+                        .HasColumnName("login_provider");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text")
+                        .HasColumnName("value");
+
+                    b.HasKey("UserId", "LoginProvider", "Name")
+                        .HasName("pk_identity_user_tokens");
+
+                    b.ToTable("identity_user_tokens", (string)null);
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.AgentRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -117,6 +279,14 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int>("CreatedExecutions")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_executions");
+
+                    b.Property<int>("CreatedTrades")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_trades");
+
                     b.Property<string>("ErrorSummary")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -172,17 +342,222 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_import_batches");
 
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_import_batches_status");
+
                     b.HasIndex("TradingAccountId", "CreatedAt")
                         .HasDatabaseName("ix_import_batches_trading_account_id_created_at");
 
-                    b.HasIndex("TradingAccountId", "FileHash")
+                    b.HasIndex("TradingAccountId", "Source", "FileHash")
                         .IsUnique()
-                        .HasDatabaseName("ix_import_batches_trading_account_id_file_hash")
-                        .HasFilter("file_hash IS NOT NULL");
+                        .HasDatabaseName("ix_import_batches_trading_account_id_source_file_hash")
+                        .HasFilter("file_hash IS NOT NULL AND status <> 'Failed'");
 
                     b.ToTable("import_batches", null, t =>
                         {
                             t.HasCheckConstraint("ck_import_batches_counters_non_negative", "total_rows >= 0 AND imported_rows >= 0 AND skipped_rows >= 0 AND failed_rows >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ImportRowError", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("error_message");
+
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
+                    b.Property<string>("RawDataJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("raw_data_json");
+
+                    b.Property<int>("SourceRowNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_row_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_import_row_errors");
+
+                    b.HasIndex("ImportBatchId", "SourceRowNumber")
+                        .HasDatabaseName("ix_import_row_errors_import_batch_id_source_row_number");
+
+                    b.ToTable("import_row_errors", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_import_row_errors_source_row_positive", "source_row_number > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ImportedExecution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Commission")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("commission");
+
+                    b.Property<string>("ContractSymbol")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("contract_symbol");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTimeOffset>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("executed_at");
+
+                    b.Property<string>("ExternalExecutionId")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("external_execution_id");
+
+                    b.Property<string>("ExternalOrderId")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("external_order_id");
+
+                    b.Property<decimal>("Fees")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("fees");
+
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
+                    b.Property<string>("Instrument")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("instrument");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("price");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("RawDataJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("raw_data_json");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("side");
+
+                    b.Property<string>("SourceExecutionKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_execution_key");
+
+                    b.Property<string>("SourceRowHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_row_hash");
+
+                    b.Property<int>("SourceRowNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_row_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TradeExecutionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_execution_id");
+
+                    b.Property<Guid?>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<Guid>("TradingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_account_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_imported_executions");
+
+                    b.HasIndex("SourceExecutionKey")
+                        .HasDatabaseName("ix_imported_executions_source_execution_key");
+
+                    b.HasIndex("TradeExecutionId")
+                        .HasDatabaseName("ix_imported_executions_trade_execution_id");
+
+                    b.HasIndex("TradeId")
+                        .HasDatabaseName("ix_imported_executions_trade_id");
+
+                    b.HasIndex("ImportBatchId", "SourceRowNumber")
+                        .HasDatabaseName("ix_imported_executions_import_batch_id_source_row_number");
+
+                    b.HasIndex("TradingAccountId", "SourceExecutionKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_imported_executions_trading_account_id_source_execution_key")
+                        .HasFilter("status <> 'Duplicate'");
+
+                    b.HasIndex("TradingAccountId", "ContractSymbol", "ExecutedAt")
+                        .HasDatabaseName("ix_imported_executions_trading_account_id_contract_symbol_exec");
+
+                    b.ToTable("imported_executions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_imported_executions_costs_non_negative", "commission >= 0 AND fees >= 0");
+
+                            t.HasCheckConstraint("ck_imported_executions_price_positive", "price > 0");
+
+                            t.HasCheckConstraint("ck_imported_executions_quantity_positive", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_imported_executions_source_row_positive", "source_row_number > 0");
                         });
                 });
 
@@ -350,8 +725,15 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.HasIndex("Instrument", "OpenedAt")
                         .HasDatabaseName("ix_trades_instrument_opened_at");
 
+                    b.HasIndex("TradingAccountId", "ContractSymbol")
+                        .HasDatabaseName("ix_trades_trading_account_id_contract_symbol")
+                        .HasFilter("status = 'Open'");
+
                     b.HasIndex("TradingAccountId", "OpenedAt")
                         .HasDatabaseName("ix_trades_trading_account_id_opened_at");
+
+                    b.HasIndex("TradingAccountId", "ContractSymbol", "OpenedAt")
+                        .HasDatabaseName("ix_trades_trading_account_id_contract_symbol_opened_at");
 
                     b.ToTable("trades", (string)null);
                 });
@@ -392,6 +774,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("fees");
 
+                    b.Property<Guid?>("ImportedExecutionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imported_execution_id");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)")
@@ -414,6 +800,9 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_trade_executions");
+
+                    b.HasIndex("ImportedExecutionId")
+                        .HasDatabaseName("ix_trade_executions_imported_execution_id");
 
                     b.HasIndex("TradeId", "ExecutedAt")
                         .HasDatabaseName("ix_trade_executions_trade_id_executed_at");
@@ -831,6 +1220,152 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.ToTable("weekly_review_trade_references", (string)null);
                 });
 
+            modelBuilder.Entity("TradingCoach.Infrastructure.Identity.ApplicationUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("access_failed_count");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_confirmed");
+
+                    b.Property<DateTimeOffset?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("lockout_enabled");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lockout_end");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("normalized_email");
+
+                    b.Property<string>("NormalizedUserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("normalized_user_name");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("phone_number");
+
+                    b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("phone_number_confirmed");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("text")
+                        .HasColumnName("security_stamp");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("two_factor_enabled");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("user_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_users");
+
+                    b.HasIndex("NormalizedEmail")
+                        .HasDatabaseName("EmailIndex");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UserNameIndex");
+
+                    b.ToTable("identity_users", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_role_claims_identity_roles_role_id");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_user_claims_identity_users_user_id");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_user_logins_identity_users_user_id");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_user_roles_identity_roles_role_id");
+
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_user_roles_identity_users_user_id");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_user_tokens_identity_users_user_id");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
@@ -841,6 +1376,65 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_import_batches_trading_accounts_trading_account_id");
 
                     b.Navigation("TradingAccount");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ImportRowError", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.ImportBatch", "ImportBatch")
+                        .WithMany("RowErrors")
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_import_row_errors_import_batches_import_batch_id");
+
+                    b.Navigation("ImportBatch");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ImportedExecution", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.ImportBatch", "ImportBatch")
+                        .WithMany("ImportedExecutions")
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_imported_executions_import_batches_import_batch_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.TradeExecution", "PrimaryTradeExecution")
+                        .WithMany()
+                        .HasForeignKey("TradeExecutionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_imported_executions_trade_executions_trade_execution_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
+                        .WithMany()
+                        .HasForeignKey("TradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_imported_executions_trades_trade_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
+                        .WithMany("ImportedExecutions")
+                        .HasForeignKey("TradingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_imported_executions_trading_accounts_trading_account_id");
+
+                    b.Navigation("ImportBatch");
+
+                    b.Navigation("PrimaryTradeExecution");
+
+                    b.Navigation("Trade");
+
+                    b.Navigation("TradingAccount");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.Tag", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tags_identity_users_user_id");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.Trade", b =>
@@ -857,12 +1451,20 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradeExecution", b =>
                 {
+                    b.HasOne("TradingCoach.Domain.Entities.ImportedExecution", "ImportedExecution")
+                        .WithMany("GeneratedExecutions")
+                        .HasForeignKey("ImportedExecutionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trade_executions_imported_executions_imported_execution_id");
+
                     b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
                         .WithMany("Executions")
                         .HasForeignKey("TradeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_trade_executions_trades_trade_id");
+
+                    b.Navigation("ImportedExecution");
 
                     b.Navigation("Trade");
                 });
@@ -912,6 +1514,16 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trade");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingAccount", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trading_accounts_identity_users_user_id");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
@@ -957,6 +1569,18 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("WeeklyReviewFinding");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
+                {
+                    b.Navigation("ImportedExecutions");
+
+                    b.Navigation("RowErrors");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ImportedExecution", b =>
+                {
+                    b.Navigation("GeneratedExecutions");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.Tag", b =>
                 {
                     b.Navigation("TradeTags");
@@ -976,6 +1600,8 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradingAccount", b =>
                 {
                     b.Navigation("ImportBatches");
+
+                    b.Navigation("ImportedExecutions");
 
                     b.Navigation("Trades");
 

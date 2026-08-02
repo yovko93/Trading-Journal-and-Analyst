@@ -1,0 +1,79 @@
+@page "/login"
+@inject TradingCoachApiClient ApiClient
+@inject ApiAuthenticationStateProvider AuthenticationState
+@inject NavigationManager Navigation
+
+<PageTitle>Log in | TradingCoach</PageTitle>
+
+<div class="auth-card">
+    <h1>Welcome back</h1>
+    <p class="muted">Log in to access your trading accounts and journal.</p>
+    <EditForm Model="Model" OnValidSubmit="SubmitAsync" FormName="login">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label>
+            Email
+            <InputText type="email" @bind-Value="Model.Email" autocomplete="email" />
+        </label>
+        <label>
+            Password
+            <InputText type="password" @bind-Value="Model.Password" autocomplete="current-password" />
+        </label>
+        @if (ErrorMessage is not null)
+        {
+            <div class="alert error">@ErrorMessage</div>
+        }
+        <button class="primary" type="submit" disabled="@IsBusy">
+            @(IsBusy ? "Logging in…" : "Log in")
+        </button>
+    </EditForm>
+    <p class="auth-switch">New to TradingCoach? <a href="/register">Create an account</a>.</p>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private LoginModel Model { get; } = new();
+    private bool IsBusy { get; set; }
+    private string? ErrorMessage { get; set; }
+
+    private async Task SubmitAsync()
+    {
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            await ApiClient.LoginAsync(Model.Email, Model.Password);
+            AuthenticationState.NotifyAuthenticationChanged();
+            var destination = IsSafeLocalReturnUrl(ReturnUrl) ? ReturnUrl! : "/accounts";
+            Navigation.NavigateTo(destination, replace: true);
+        }
+        catch (TradingCoachApiException)
+        {
+            ErrorMessage = "Login failed. Check your email and password, then try again.";
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage = "The API is unavailable. Confirm it is running on port 5080.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private static bool IsSafeLocalReturnUrl(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.StartsWith("/", StringComparison.Ordinal)
+        && !value.StartsWith("//", StringComparison.Ordinal);
+
+    private sealed class LoginModel
+    {
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string Password { get; set; } = string.Empty;
+    }
+}

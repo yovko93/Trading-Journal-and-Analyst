@@ -1,0 +1,96 @@
+@page "/trades/{TradeId:guid}"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Trade Details | TradingCoach</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <a class="back-link" href="/trades">← Trades</a>
+        <h1>Trade details</h1>
+        <p class="muted">Chronological execution evidence for this logical trade.</p>
+    </div>
+</div>
+
+@if (ErrorMessage is not null)
+{
+    <div class="alert error">@ErrorMessage</div>
+}
+else if (Trade is null)
+{
+    <p class="muted">Loading trade…</p>
+}
+else
+{
+    <section class="panel">
+        <div class="trade-hero">
+            <div><span class="eyebrow">Instrument</span><strong>@Trade.Instrument</strong><small>@(Trade.ContractSymbol ?? "No contract symbol")</small></div>
+            <div><span class="eyebrow">Direction</span><strong>@Trade.Direction</strong></div>
+            <div><span class="eyebrow">Status</span><strong>@Trade.Status</strong></div>
+            <div><span class="eyebrow">Net P&amp;L</span><strong class="@ProfitClass(Trade.NetProfitLoss)">@FormatMoney(Trade.NetProfitLoss)</strong></div>
+        </div>
+        <div class="metric-grid detail-metrics">
+            <div><strong>@FormatPrice(Trade.AverageEntryPrice)</strong><span>Average entry</span></div>
+            <div><strong>@FormatPrice(Trade.AverageExitPrice)</strong><span>Average exit</span></div>
+            <div><strong>@Trade.EnteredQuantity.ToString("0.####")</strong><span>Entered</span></div>
+            <div><strong>@Trade.ExitedQuantity.ToString("0.####")</strong><span>Exited</span></div>
+            <div><strong>@Trade.OpenQuantity.ToString("0.####")</strong><span>Open</span></div>
+            <div><strong>@FormatMoney(Trade.GrossProfitLoss)</strong><span>Gross P&amp;L</span></div>
+            <div><strong>@FormatMoney(Trade.Commission)</strong><span>Commission</span></div>
+            <div><strong>@FormatMoney(Trade.Fees)</strong><span>Fees</span></div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Executions</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Executed UTC</th><th>Type</th><th>Side</th><th>Quantity</th><th>Price</th><th>Commission</th><th>Fees</th><th>External ID</th></tr></thead>
+                <tbody>
+                    @foreach (var execution in Trade.Executions.OrderBy(execution => execution.ExecutedAt).ThenBy(execution => execution.Id))
+                    {
+                        <tr>
+                            <td>@execution.ExecutedAt.ToString("u")</td>
+                            <td>@execution.ExecutionType</td>
+                            <td>@execution.Side</td>
+                            <td>@execution.Quantity.ToString("0.####")</td>
+                            <td>@execution.Price.ToString("0.######")</td>
+                            <td>@execution.Commission.ToString("C2")</td>
+                            <td>@execution.Fees.ToString("C2")</td>
+                            <td>@(execution.ExternalExecutionId ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public Guid TradeId { get; set; }
+
+    private TradeResponse? Trade { get; set; }
+    private string? ErrorMessage { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            Trade = await ApiClient.GetTradeAsync(TradeId);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    private static string FormatPrice(decimal? value) => value?.ToString("0.######") ?? "—";
+    private static string FormatMoney(decimal? value) => value is null ? "—" : $"{value.Value:C2}";
+    private static string ProfitClass(decimal? value) => value switch
+    {
+        > 0 => "profit",
+        < 0 => "loss",
+        _ => string.Empty,
+    };
+}

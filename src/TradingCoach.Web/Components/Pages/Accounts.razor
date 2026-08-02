@@ -1,0 +1,198 @@
+@page "/accounts"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+@inject ActiveAccountStore ActiveAccountStore
+
+<PageTitle>Trading Accounts | TradingCoach</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <h1>Trading accounts</h1>
+        <p class="muted">Accounts are private to your authenticated user.</p>
+    </div>
+</div>
+
+@if (ErrorMessage is not null)
+{
+    <div class="alert error">@ErrorMessage</div>
+}
+
+<div class="two-column">
+    <section class="panel">
+        <h2>Your accounts</h2>
+        @if (IsLoading)
+        {
+            <p class="muted">Loading accounts…</p>
+        }
+        else if (AccountItems.Count == 0)
+        {
+            <div class="empty-state">Create your first trading account to begin importing executions.</div>
+        }
+        else
+        {
+            <div class="account-list">
+                @foreach (var account in AccountItems)
+                {
+                    <button type="button"
+                            class="account-card @(account.Id == ActiveAccountId ? "selected" : string.Empty)"
+                            @onclick="() => SelectAccountAsync(account.Id)">
+                        <strong>@account.Name</strong>
+                        <span>@account.Broker · @FormatAccountType(account.AccountType)</span>
+                        <span>@account.Currency · @account.StartingBalance.ToString("N2")</span>
+                        @if (account.Id == ActiveAccountId)
+                        {
+                            <small>Active account</small>
+                        }
+                    </button>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Create account</h2>
+        <EditForm Model="Model" OnValidSubmit="CreateAsync" FormName="create-account">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <label>
+                Account name
+                <InputText @bind-Value="Model.Name" />
+            </label>
+            <label>
+                Broker
+                <InputText @bind-Value="Model.Broker" />
+            </label>
+            <label>
+                External account ID <span class="optional">optional</span>
+                <InputText @bind-Value="Model.ExternalAccountId" />
+            </label>
+            <label>
+                Account type
+                <InputSelect @bind-Value="Model.AccountType">
+                    @foreach (var accountType in Enum.GetValues<AccountType>())
+                    {
+                        <option value="@accountType">@FormatAccountType(accountType)</option>
+                    }
+                </InputSelect>
+            </label>
+            <div class="form-row">
+                <label>
+                    Starting balance
+                    <InputNumber @bind-Value="Model.StartingBalance" />
+                </label>
+                <label>
+                    Currency
+                    <InputText @bind-Value="Model.Currency" maxlength="3" />
+                </label>
+            </div>
+            <button class="primary" type="submit" disabled="@IsSaving">
+                @(IsSaving ? "Creating…" : "Create account")
+            </button>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    private List<TradingAccountResponse> AccountItems { get; set; } = [];
+    private CreateAccountModel Model { get; } = new();
+    private Guid? ActiveAccountId { get; set; }
+    private bool IsLoading { get; set; } = true;
+    private bool IsSaving { get; set; }
+    private string? ErrorMessage { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            AccountItems = (await ApiClient.GetAccountsAsync()).ToList();
+            ActiveAccountId = await ActiveAccountStore.GetAsync();
+            if (ActiveAccountId is null && AccountItems.Count > 0)
+            {
+                await SelectAccountAsync(AccountItems[0].Id);
+            }
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        IsSaving = true;
+        ErrorMessage = null;
+        try
+        {
+            var created = await ApiClient.CreateAccountAsync(new CreateTradingAccountRequest
+            {
+                Name = Model.Name,
+                Broker = Model.Broker,
+                ExternalAccountId = Model.ExternalAccountId,
+                AccountType = Model.AccountType,
+                StartingBalance = Model.StartingBalance,
+                Currency = Model.Currency,
+                IsActive = true,
+            });
+            AccountItems.Add(created);
+            AccountItems = AccountItems.OrderBy(account => account.Name).ToList();
+            await SelectAccountAsync(created.Id);
+            Model.Reset();
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task SelectAccountAsync(Guid accountId)
+    {
+        ActiveAccountId = accountId;
+        await ActiveAccountStore.SetAsync(accountId);
+    }
+
+    private static string FormatAccountType(AccountType value) => value switch
+    {
+        AccountType.PropFirmChallenge => "Prop firm challenge",
+        AccountType.PropFirmEvaluation => "Prop firm evaluation",
+        _ => value.ToString(),
+    };
+
+    private sealed class CreateAccountModel
+    {
+        [Required, StringLength(120)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required, StringLength(120)]
+        public string Broker { get; set; } = "Tradovate";
+
+        [StringLength(160)]
+        public string? ExternalAccountId { get; set; }
+
+        public AccountType AccountType { get; set; } = AccountType.Demo;
+
+        public decimal StartingBalance { get; set; } = 50_000m;
+
+        [Required, StringLength(3, MinimumLength = 3)]
+        public string Currency { get; set; } = "USD";
+
+        public void Reset()
+        {
+            Name = string.Empty;
+            ExternalAccountId = null;
+        }
+    }
+}

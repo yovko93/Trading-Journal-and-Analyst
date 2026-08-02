@@ -29,6 +29,9 @@ internal sealed class TradeConfiguration : IEntityTypeConfiguration<Trade>
         builder.Property(trade => trade.Notes).HasMaxLength(8000);
 
         builder.HasIndex(trade => new { trade.TradingAccountId, trade.OpenedAt });
+        builder.HasIndex(trade => new { trade.TradingAccountId, trade.ContractSymbol, trade.OpenedAt });
+        builder.HasIndex(trade => new { trade.TradingAccountId, trade.ContractSymbol })
+            .HasFilter("status = 'Open'");
         builder.HasIndex(trade => new { trade.Instrument, trade.OpenedAt });
 
         builder.HasMany(trade => trade.Executions)

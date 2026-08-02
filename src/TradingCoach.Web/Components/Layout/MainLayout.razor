@@ -1,4 +1,7 @@
 @inherits LayoutComponentBase
+@inject TradingCoachApiClient ApiClient
+@inject ApiAuthenticationStateProvider AuthenticationState
+@inject NavigationManager Navigation
 
 <div class="app-shell">
     <aside class="sidebar">
@@ -7,10 +10,27 @@
     </aside>
     <main>
         <header class="topbar">
-            <span>Trading journal foundation</span>
+            <AuthorizeView>
+                <Authorized Context="auth">
+                    <span>@auth.User.Identity?.Name</span>
+                    <button class="link-button" type="button" @onclick="LogoutAsync">Log out</button>
+                </Authorized>
+                <NotAuthorized>
+                    <span>Secure trading journal</span>
+                </NotAuthorized>
+            </AuthorizeView>
         </header>
         <section class="content">
             @Body
         </section>
     </main>
 </div>
+
+@code {
+    private async Task LogoutAsync()
+    {
+        await ApiClient.LogoutAsync();
+        AuthenticationState.NotifyAuthenticationChanged();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+}

@@ -1,6 +1,16 @@
 <nav aria-label="Primary navigation">
-    <NavLink href="/dashboard" Match="NavLinkMatch.All">Dashboard</NavLink>
-    <NavLink href="/trades">Trades</NavLink>
-    <NavLink href="/weekly-reviews">Weekly Reviews</NavLink>
-    <NavLink href="/market-analysis">Market Analysis</NavLink>
+    <AuthorizeView>
+        <Authorized>
+            <NavLink href="/dashboard" Match="NavLinkMatch.All">Dashboard</NavLink>
+            <NavLink href="/accounts">Accounts</NavLink>
+            <NavLink href="/imports">Imports</NavLink>
+            <NavLink href="/trades">Trades</NavLink>
+            <NavLink href="/weekly-reviews">Weekly Reviews</NavLink>
+            <NavLink href="/market-analysis">Market Analysis</NavLink>
+        </Authorized>
+        <NotAuthorized>
+            <NavLink href="/login">Log in</NavLink>
+            <NavLink href="/register">Register</NavLink>
+        </NotAuthorized>
+    </AuthorizeView>
 </nav>

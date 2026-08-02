@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace TradingCoach.Contracts.Enums;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AccountType
 {
     Personal,
@@ -9,12 +12,14 @@ public enum AccountType
     Demo,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TradeDirection
 {
     Long,
     Short,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TradeStatus
 {
     Open,
@@ -22,6 +27,7 @@ public enum TradeStatus
     Cancelled,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TradingSession
 {
     Unknown,
@@ -32,6 +38,7 @@ public enum TradingSession
     NewYorkPm,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum MarketBias
 {
     Unknown,
@@ -40,12 +47,14 @@ public enum MarketBias
     Neutral,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ExecutionSide
 {
     Buy,
     Sell,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ExecutionType
 {
     Entry,
@@ -57,6 +66,7 @@ public enum ExecutionType
     Unknown,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum JournalEntryType
 {
     PreTrade,
@@ -65,6 +75,7 @@ public enum JournalEntryType
     General,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TraderEmotion
 {
     Neutral,
@@ -79,4 +90,34 @@ public enum TraderEmotion
     Frustrated,
     Overconfident,
     Tired,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ImportSource
+{
+    TradovateCsv,
+    NinjaTraderCsv,
+    InteractiveBrokersCsv,
+    Manual,
+    Unknown,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ImportStatus
+{
+    Pending,
+    Processing,
+    Completed,
+    CompletedWithErrors,
+    Failed,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ImportedExecutionStatus
+{
+    Parsed,
+    Duplicate,
+    Grouped,
+    Skipped,
+    Failed,
 }

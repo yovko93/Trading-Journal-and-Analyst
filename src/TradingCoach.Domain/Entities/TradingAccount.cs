@@ -6,6 +6,7 @@ namespace TradingCoach.Domain.Entities;
 public sealed class TradingAccount
 {
     private readonly List<ImportBatch> _importBatches = [];
+    private readonly List<ImportedExecution> _importedExecutions = [];
     private readonly List<Trade> _trades = [];
     private readonly List<WeeklyReview> _weeklyReviews = [];
 
@@ -62,6 +63,8 @@ public sealed class TradingAccount
     public IReadOnlyCollection<Trade> Trades => _trades;
 
     public IReadOnlyCollection<ImportBatch> ImportBatches => _importBatches;
+
+    public IReadOnlyCollection<ImportedExecution> ImportedExecutions => _importedExecutions;
 
     public IReadOnlyCollection<WeeklyReview> WeeklyReviews => _weeklyReviews;
 }

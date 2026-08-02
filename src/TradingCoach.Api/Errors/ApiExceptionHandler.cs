@@ -23,6 +23,14 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 StatusCodes.Status404NotFound,
                 "Resource not found",
                 exception.Message),
+            UnauthenticatedUserException => (
+                StatusCodes.Status401Unauthorized,
+                "Authentication required",
+                "An authenticated user is required for this operation."),
+            DuplicateImportFileException => (
+                StatusCodes.Status409Conflict,
+                "Duplicate import file",
+                exception.Message),
             DbUpdateException => (
                 StatusCodes.Status409Conflict,
                 "Persistence conflict",
@@ -43,14 +51,20 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         }
 
         httpContext.Response.StatusCode = status;
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = detail,
+            Instance = httpContext.Request.Path,
+        };
+        if (exception is DuplicateImportFileException duplicateImport)
+        {
+            problem.Extensions["existingImportBatchId"] = duplicateImport.ExistingImportBatchId;
+        }
+
         await httpContext.Response.WriteAsJsonAsync(
-            new ProblemDetails
-            {
-                Status = status,
-                Title = title,
-                Detail = detail,
-                Instance = httpContext.Request.Path,
-            },
+            problem,
             cancellationToken);
 
         return true;

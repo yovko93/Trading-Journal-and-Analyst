@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 using TradingCoach.Infrastructure.Persistence;
@@ -12,6 +14,7 @@ public sealed class PostgreSqlTestGroup : ICollectionFixture<PostgreSqlFixture>
 
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
+    private WebApplicationFactory<Program>? _apiFactory;
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("tradingcoach_tests")
         .WithUsername("tradingcoach_tests")
@@ -28,6 +31,17 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         return new TradingCoachDbContext(options);
     }
 
+    public HttpClient CreateApiClient()
+    {
+        _apiFactory ??= new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+                builder.UseSetting("ConnectionStrings:TradingCoach", _container.GetConnectionString());
+            });
+        return _apiFactory.CreateClient();
+    }
+
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
@@ -35,5 +49,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         await dbContext.Database.MigrateAsync();
     }
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public async Task DisposeAsync()
+    {
+        _apiFactory?.Dispose();
+        await _container.DisposeAsync();
+    }
 }

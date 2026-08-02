@@ -19,7 +19,8 @@ public sealed class TradeExecution
         decimal commission,
         decimal fees,
         ExecutionType executionType,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        Guid? importedExecutionId = null)
     {
         Id = Guid.NewGuid();
         TradeId = Guard.NotEmpty(tradeId, nameof(tradeId));
@@ -32,6 +33,7 @@ public sealed class TradeExecution
         Fees = Guard.NonNegative(fees, nameof(fees));
         ExecutionType = Guard.Defined(executionType, nameof(executionType));
         CreatedAt = Guard.Utc(createdAt);
+        ImportedExecutionId = importedExecutionId;
     }
 
     public Guid Id { get; private set; }
@@ -57,4 +59,8 @@ public sealed class TradeExecution
     public ExecutionType ExecutionType { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public Guid? ImportedExecutionId { get; private set; }
+
+    public ImportedExecution? ImportedExecution { get; private set; }
 }

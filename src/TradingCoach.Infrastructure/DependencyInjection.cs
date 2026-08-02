@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TradingCoach.Application.Abstractions;
 using TradingCoach.Infrastructure.Persistence;
+using TradingCoach.Infrastructure.Importing;
 using TradingCoach.Infrastructure.Time;
 
 namespace TradingCoach.Infrastructure;
@@ -18,6 +19,9 @@ public static class DependencyInjection
                 "Connection string 'TradingCoach' is required. Configure ConnectionStrings:TradingCoach.");
 
         services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IInstrumentNormalizer, FuturesInstrumentNormalizer>();
+        services.AddSingleton<IFuturesContractSpecificationProvider, FuturesContractSpecificationProvider>();
+        services.AddSingleton<IBrokerTradeFileParser, TradovateCsvTradeFileParser>();
         services.AddDbContext<TradingCoachDbContext>(options =>
             options
                 .UseNpgsql(connectionString)

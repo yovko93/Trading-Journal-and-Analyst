@@ -1,0 +1,3 @@
+Instrument,Contract Symbol,Buy/Sell,Qty,Fill Price,Execution Time,Execution ID,Order ID,Commission,Fees
+NQ,NQU6,Buy,1,20000.25,2026-07-31T09:30:00-04:00,exec-1001,order-501,1.25,0.35
+NQ,NQU6,Sell,1,20005.50,2026-07-31T09:31:00-04:00,exec-1002,order-502,1.25,0.35
