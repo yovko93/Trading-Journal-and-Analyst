@@ -73,9 +73,11 @@ File hash is SHA-256 over exact uploaded bytes, independent of filename. Postgre
 
 Canonical values use invariant culture. Duplicate outcomes remain in the row ledger but are excluded from the filtered uniqueness constraint; the first non-duplicate fact remains database-unique across requests and process restarts.
 
-## Tradovate parsing
+## Broker CSV parsing
 
-The Application defines `IBrokerTradeFileParser`; Infrastructure implements `TradovateCsvTradeFileParser` with CsvHelper. Header matching is alias-based after case, whitespace, and punctuation normalization. Conflicting semantic matches are fatal instead of guessed. Individual validation failures do not discard valid rows.
+The Application defines `IBrokerTradeFileParser`; Infrastructure provides source-specific CsvHelper implementations for Tradovate and Topstep. Header matching is alias-based after case, whitespace, and punctuation normalization. Conflicting semantic matches are fatal instead of guessed. Individual validation failures do not discard valid rows.
+
+Tradovate execution and matched-fill Performance exports normalize broker fills directly. Topstep trade exports synthesize an entry and exit execution per source row, preserve costs on the exit, and then pass through the same signed-position projection. Import source is explicit in the command, API route, file hash scope, source-execution hash, persisted batch, and UI history.
 
 `IInstrumentNormalizer` preserves a normalized futures root and exact contract. Timestamp normalization never uses the server's local zone: offsets are honored, and naive timestamps require an explicit source time zone with DST ambiguity/gap checks.
 
@@ -109,7 +111,46 @@ Executions remain authoritative. Average entry and exit are weighted response va
 - trade list queries include executions in a split query, filter/page in PostgreSQL, and calculate DTO statistics without N+1 calls
 - row and trade page sizes are bounded to 100
 
-The migrations are `InitialTradingJournalSchema` and `AddIdentityAndBrokerImportWorkflow`.
+The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, and `AddWeeklyStatisticsEngine`.
+
+## Weekly statistics calculation boundary
+
+Weekly analytics remain inside Application. `WeeklyReviewService` owns authentication, account scoping, eligibility queries, and the transaction, while five pure deterministic components own statistics, equity points, constrained breakdowns, objective patterns, and canonical input hashing. EF Core and HTTP are absent from these calculators. Trade-level realized values are recalculated from executions through the existing `TradeStatisticsCalculator` before snapshot creation.
+
+The week boundary resolver takes an explicit IANA time zone, requires Monday, creates local Monday 00:00 and exclusive next-Monday 00:00 boundaries, and converts each independently to UTC. The query selects only owned, closed trades by `ClosedAt`. This is a realized-performance boundary: opening time does not determine the accounting week.
+
+## Persistent weekly snapshots
+
+`WeeklyReview` stores summary metrics, period metadata, `weekly-statistics-v1`, an input SHA-256, lifecycle status, timestamps, and warnings. It owns four calculation projections:
+
+- `WeeklyReviewTradeSnapshot`: immutable metric and selected journal values used by the calculation, with a restrictive source-trade reference
+- `WeeklyReviewBreakdown`: one constrained dimension/key aggregate, unique within a review
+- `WeeklyReviewEquityPoint`: deterministic close-order cumulative P&L and drawdown, unique by sequence
+- statistics-engine `WeeklyReviewFinding` records with restrictive source-trade evidence links
+
+These rows preserve what the review calculated even when source trade journal fields later change. Details are served from persisted children, not recomputed from mutable trades.
+
+Journal selection is deterministic: latest non-neutral post-trade emotion, otherwise latest non-neutral emotion; latest pre-trade confidence; latest post-trade discipline. Free text is never interpreted.
+
+## Equity, breakdowns, and findings
+
+The equity curve starts at zero and orders trades by close time, open time, then trade ID. Drawdown is stored as zero or negative. The summary exposes the absolute maximum magnitude. Percentage drawdown is null until a reliable balance immediately before the first included trade is available.
+
+Breakdown dimensions are a strongly typed fixed set: instrument, contract, setup, session, weekday, entry hour, exit hour, direction, plan adherence, and emotion. Setup keys trim whitespace and use invariant uppercase; empty values become `UNSPECIFIED`.
+
+`FindingSource` separates `StatisticsEngine`, future `AiAgent`, and `Manual` records. The statistics detector applies configurable minimum samples, loss concentration, same-day count, streak, and materiality thresholds. Findings use observational wording and always retain supporting source trade IDs where evidence exists.
+
+## Input hashing and recalculation
+
+The input hash is SHA-256 over length-prefixed, invariant, explicitly ordered fields. It includes trade identity and timing, classification, execution-derived money and quantity, R, duration, plan adherence, and selected journal metrics. JSON serializer ordering is not part of the hash contract.
+
+Matching version and hash return the completed review without new children. Changed inputs are fully calculated in memory before mutation. Inside one transaction, calculation-owned children are deleted in dependency order and replacements are inserted; manual and future AI findings remain. A rollback restores the previous snapshot if persistence fails.
+
+An in-memory calculation exception records a safe failed status when the database remains available. Calculation happens before child deletion, so an existing review retains its prior snapshot children; replacement persistence failures are transactionally rolled back.
+
+## Future AI boundary
+
+`WeeklyReviewAiInput` is an internal, provider-neutral Application model built only from a completed persisted review. It contains safe account metadata, period boundaries, summary metrics, breakdowns, snapshots, deterministic findings, evidence IDs, version, and hash. It contains no email, token, Identity field, or secret. No provider or prompt is implemented.
 
 ## Security and reliability
 
@@ -124,4 +165,4 @@ The migrations are `InitialTradingJournalSchema` and `AddIdentityAndBrokerImport
 
 ## Deferred extension points
 
-Safe projection rebuilding, other CSV parsers, broker APIs, market data, AI, weekly review generation, charts, scheduling, screenshots UI, and automatic order execution remain separate future milestones.
+Safe projection rebuilding, other CSV parsers, broker APIs, market data, AI interpretation, scheduling, screenshots UI, and automatic order execution remain separate future milestones.

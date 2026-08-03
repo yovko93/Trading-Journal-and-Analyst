@@ -735,6 +735,9 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.HasIndex("TradingAccountId", "ContractSymbol", "OpenedAt")
                         .HasDatabaseName("ix_trades_trading_account_id_contract_symbol_opened_at");
 
+                    b.HasIndex("TradingAccountId", "Status", "ClosedAt")
+                        .HasDatabaseName("ix_trades_trading_account_id_status_closed_at");
+
                     b.ToTable("trades", (string)null);
                 });
 
@@ -1040,10 +1043,45 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("AverageLoser")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("average_loser");
+
                     b.Property<decimal?>("AverageRMultiple")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
                         .HasColumnName("average_r_multiple");
+
+                    b.Property<decimal?>("AverageTradeDurationMinutes")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("average_trade_duration_minutes");
+
+                    b.Property<decimal?>("AverageWinner")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("average_winner");
+
+                    b.Property<decimal?>("BestRMultiple")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("best_r_multiple");
+
+                    b.Property<decimal?>("BreakevenRate")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("breakeven_rate");
+
+                    b.Property<int>("BreakevenTradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("breakeven_trade_count");
+
+                    b.Property<string>("CalculationVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("calculation_version");
 
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1058,23 +1096,104 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("expectancy");
 
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<decimal>("GrossLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross_loss");
+
+                    b.Property<decimal>("GrossProfit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross_profit");
+
+                    b.Property<string>("InputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("input_hash");
+
+                    b.Property<decimal?>("LargestLoser")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("largest_loser");
+
+                    b.Property<decimal?>("LargestWinner")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("largest_winner");
+
+                    b.Property<int>("LosingTradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("losing_trade_count");
+
+                    b.Property<decimal?>("LossRate")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("loss_rate");
+
                     b.Property<decimal?>("MaximumDrawdown")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("maximum_drawdown");
+
+                    b.Property<decimal?>("MaximumDrawdownPercent")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("maximum_drawdown_percent");
+
+                    b.Property<int>("MaximumLosingStreak")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximum_losing_streak");
+
+                    b.Property<int>("MaximumWinningStreak")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximum_winning_streak");
+
+                    b.Property<decimal?>("MedianRMultiple")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("median_r_multiple");
+
+                    b.Property<decimal?>("MedianTradeDurationMinutes")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("median_trade_duration_minutes");
 
                     b.Property<decimal>("NetProfitLoss")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("net_profit_loss");
 
+                    b.Property<decimal?>("PayoffRatio")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("payoff_ratio");
+
                     b.Property<int?>("PerformanceScore")
                         .HasColumnType("integer")
                         .HasColumnName("performance_score");
 
+                    b.Property<DateTimeOffset>("PeriodEndUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_end_utc");
+
+                    b.Property<DateTimeOffset>("PeriodStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_start_utc");
+
+                    b.Property<decimal?>("PlanAdherenceRate")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("plan_adherence_rate");
+
                     b.Property<decimal?>("ProfitFactor")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
                         .HasColumnName("profit_factor");
 
                     b.Property<string>("RawAnalysisJson")
@@ -1090,6 +1209,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("risk_recommendation");
+
+                    b.Property<DateTimeOffset?>("StatisticsCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("statistics_completed_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1107,6 +1230,12 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8000)")
                         .HasColumnName("summary");
 
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("time_zone_id");
+
                     b.Property<int>("TradeCount")
                         .HasColumnType("integer")
                         .HasColumnName("trade_count");
@@ -1114,6 +1243,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TradingAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("trading_account_id");
+
+                    b.Property<string>("WarningsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("warnings_json");
 
                     b.Property<string>("WeakestSetup")
                         .HasMaxLength(256)
@@ -1129,23 +1262,214 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnName("week_start_date");
 
                     b.Property<decimal?>("WinRate")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
                         .HasColumnName("win_rate");
+
+                    b.Property<int>("WinningTradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("winning_trade_count");
+
+                    b.Property<decimal?>("WorstRMultiple")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("worst_r_multiple");
 
                     b.HasKey("Id")
                         .HasName("pk_weekly_reviews");
 
-                    b.HasIndex("TradingAccountId", "WeekStartDate")
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_weekly_reviews_status");
+
+                    b.HasIndex("TradingAccountId", "PeriodStartUtc", "PeriodEndUtc")
+                        .HasDatabaseName("ix_weekly_reviews_trading_account_id_period_start_utc_period_e");
+
+                    b.HasIndex("TradingAccountId", "WeekStartDate", "TimeZoneId")
                         .IsUnique()
-                        .HasDatabaseName("ix_weekly_reviews_trading_account_id_week_start_date");
+                        .HasDatabaseName("ix_weekly_reviews_trading_account_id_week_start_date_time_zone");
 
                     b.ToTable("weekly_reviews", null, t =>
                         {
                             t.HasCheckConstraint("ck_weekly_reviews_date_range", "week_end_date >= week_start_date");
 
                             t.HasCheckConstraint("ck_weekly_reviews_performance_score", "performance_score IS NULL OR performance_score BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_weekly_reviews_period_range", "period_end_utc > period_start_utc");
+
+                            t.HasCheckConstraint("ck_weekly_reviews_trade_counts", "trade_count >= 0 AND winning_trade_count >= 0 AND losing_trade_count >= 0 AND breakeven_trade_count >= 0");
                         });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewBreakdown", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("AverageNetProfitLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("average_net_profit_loss");
+
+                    b.Property<decimal?>("AverageRMultiple")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("average_r_multiple");
+
+                    b.Property<int>("BreakevenTradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("breakeven_trade_count");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("dimension");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("display_name");
+
+                    b.Property<decimal?>("Expectancy")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expectancy");
+
+                    b.Property<decimal>("GrossLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross_loss");
+
+                    b.Property<decimal>("GrossProfit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross_profit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("key");
+
+                    b.Property<int>("LosingTradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("losing_trade_count");
+
+                    b.Property<decimal>("NetProfitLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("net_profit_loss");
+
+                    b.Property<decimal?>("PlanAdherenceRate")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("plan_adherence_rate");
+
+                    b.Property<decimal?>("ProfitFactor")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("profit_factor");
+
+                    b.Property<int>("TradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("trade_count");
+
+                    b.Property<Guid>("WeeklyReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_id");
+
+                    b.Property<decimal?>("WinRate")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("win_rate");
+
+                    b.Property<int>("WinningTradeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("winning_trade_count");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weekly_review_breakdowns");
+
+                    b.HasIndex("WeeklyReviewId", "Dimension")
+                        .HasDatabaseName("ix_weekly_review_breakdowns_weekly_review_id_dimension");
+
+                    b.HasIndex("WeeklyReviewId", "Dimension", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_breakdowns_weekly_review_id_dimension_key");
+
+                    b.ToTable("weekly_review_breakdowns", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewEquityPoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("CumulativeNetProfitLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cumulative_net_profit_loss");
+
+                    b.Property<decimal>("Drawdown")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("drawdown");
+
+                    b.Property<decimal?>("DrawdownPercent")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("drawdown_percent");
+
+                    b.Property<decimal>("RunningPeak")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("running_peak");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<DateTimeOffset>("Timestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("timestamp");
+
+                    b.Property<decimal>("TradeNetProfitLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("trade_net_profit_loss");
+
+                    b.Property<Guid>("WeeklyReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_id");
+
+                    b.Property<Guid>("WeeklyReviewTradeSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_trade_snapshot_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weekly_review_equity_points");
+
+                    b.HasIndex("WeeklyReviewTradeSnapshotId")
+                        .HasDatabaseName("ix_weekly_review_equity_points_weekly_review_trade_snapshot_id");
+
+                    b.HasIndex("WeeklyReviewId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_equity_points_weekly_review_id_sequence");
+
+                    b.ToTable("weekly_review_equity_points", (string)null);
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewFinding", b =>
@@ -1182,6 +1506,12 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(24)")
                         .HasColumnName("severity");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("source");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1197,6 +1527,9 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WeeklyReviewId", "Severity")
                         .HasDatabaseName("ix_weekly_review_findings_weekly_review_id_severity");
+
+                    b.HasIndex("WeeklyReviewId", "Source")
+                        .HasDatabaseName("ix_weekly_review_findings_weekly_review_id_source");
 
                     b.ToTable("weekly_review_findings", (string)null);
                 });
@@ -1218,6 +1551,165 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_weekly_review_trade_references_trade_id");
 
                     b.ToTable("weekly_review_trade_references", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewTradeSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("AverageEntryPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("average_entry_price");
+
+                    b.Property<decimal?>("AverageExitPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("average_exit_price");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<decimal>("Commission")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("commission");
+
+                    b.Property<int?>("ConfidenceScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("confidence_score");
+
+                    b.Property<string>("ContractSymbol")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("contract_symbol");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("direction");
+
+                    b.Property<int?>("DisciplineScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("discipline_score");
+
+                    b.Property<decimal>("DurationMinutes")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<decimal>("EnteredQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("entered_quantity");
+
+                    b.Property<decimal>("ExitedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("exited_quantity");
+
+                    b.Property<decimal>("Fees")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("fees");
+
+                    b.Property<bool>("FollowedTradingPlan")
+                        .HasColumnType("boolean")
+                        .HasColumnName("followed_trading_plan");
+
+                    b.Property<decimal>("GrossProfitLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross_profit_loss");
+
+                    b.Property<string>("HigherTimeframeBias")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("higher_timeframe_bias");
+
+                    b.Property<string>("Instrument")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("instrument");
+
+                    b.Property<decimal>("NetProfitLoss")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("net_profit_loss");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<decimal?>("PlannedRiskAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("planned_risk_amount");
+
+                    b.Property<string>("PrimaryEmotion")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("primary_emotion");
+
+                    b.Property<decimal?>("RMultiple")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("r_multiple");
+
+                    b.Property<string>("Session")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("session");
+
+                    b.Property<string>("SetupName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("setup_name");
+
+                    b.Property<Guid>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<Guid>("TradingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_account_id");
+
+                    b.Property<Guid>("WeeklyReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weekly_review_trade_snapshots");
+
+                    b.HasIndex("TradeId")
+                        .HasDatabaseName("ix_weekly_review_trade_snapshots_trade_id");
+
+                    b.HasIndex("WeeklyReviewId", "ClosedAt")
+                        .HasDatabaseName("ix_weekly_review_trade_snapshots_weekly_review_id_closed_at");
+
+                    b.HasIndex("WeeklyReviewId", "Instrument")
+                        .HasDatabaseName("ix_weekly_review_trade_snapshots_weekly_review_id_instrument");
+
+                    b.HasIndex("WeeklyReviewId", "SetupName")
+                        .HasDatabaseName("ix_weekly_review_trade_snapshots_weekly_review_id_setup_name");
+
+                    b.HasIndex("WeeklyReviewId", "TradeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_trade_snapshots_weekly_review_id_trade_id");
+
+                    b.ToTable("weekly_review_trade_snapshots", (string)null);
                 });
 
             modelBuilder.Entity("TradingCoach.Infrastructure.Identity.ApplicationUser", b =>
@@ -1536,6 +2028,39 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("TradingAccount");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewBreakdown", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
+                        .WithMany("Breakdowns")
+                        .HasForeignKey("WeeklyReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_breakdowns_weekly_reviews_weekly_review_id");
+
+                    b.Navigation("WeeklyReview");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewEquityPoint", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
+                        .WithMany("EquityPoints")
+                        .HasForeignKey("WeeklyReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_equity_points_weekly_reviews_weekly_review_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReviewTradeSnapshot", "WeeklyReviewTradeSnapshot")
+                        .WithMany()
+                        .HasForeignKey("WeeklyReviewTradeSnapshotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_equity_points_weekly_review_trade_snapshots_w");
+
+                    b.Navigation("WeeklyReview");
+
+                    b.Navigation("WeeklyReviewTradeSnapshot");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewFinding", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
@@ -1567,6 +2092,27 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trade");
 
                     b.Navigation("WeeklyReviewFinding");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewTradeSnapshot", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
+                        .WithMany()
+                        .HasForeignKey("TradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_trade_snapshots_trades_trade_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
+                        .WithMany("TradeSnapshots")
+                        .HasForeignKey("WeeklyReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_trade_snapshots_weekly_reviews_weekly_review_");
+
+                    b.Navigation("Trade");
+
+                    b.Navigation("WeeklyReview");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
@@ -1610,7 +2156,13 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
+                    b.Navigation("Breakdowns");
+
+                    b.Navigation("EquityPoints");
+
                     b.Navigation("Findings");
+
+                    b.Navigation("TradeSnapshots");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewFinding", b =>

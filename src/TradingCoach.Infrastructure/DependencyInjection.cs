@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddSingleton<IInstrumentNormalizer, FuturesInstrumentNormalizer>();
         services.AddSingleton<IFuturesContractSpecificationProvider, FuturesContractSpecificationProvider>();
         services.AddSingleton<IBrokerTradeFileParser, TradovateCsvTradeFileParser>();
+        services.AddSingleton<IBrokerTradeFileParser, TopstepCsvTradeFileParser>();
         services.AddDbContext<TradingCoachDbContext>(options =>
             options
                 .UseNpgsql(connectionString)

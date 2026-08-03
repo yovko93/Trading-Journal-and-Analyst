@@ -2,12 +2,127 @@ using TradingCoach.Application.Models;
 using TradingCoach.Contracts.Trades;
 using TradingCoach.Contracts.TradingAccounts;
 using TradingCoach.Contracts.Importing;
+using TradingCoach.Contracts.WeeklyReviews;
 using ContractEnums = TradingCoach.Contracts.Enums;
 
 namespace TradingCoach.Api.Mapping;
 
 internal static class ApiContractMapper
 {
+    public static WeeklyReviewSummaryResponse Map(WeeklyReviewSummaryModel review) =>
+        new(
+            review.Id,
+            review.TradingAccountId,
+            review.AccountName,
+            review.Currency,
+            review.WeekStartDate,
+            review.WeekEndDate,
+            review.TimeZoneId,
+            (ContractEnums.WeeklyReviewStatus)review.Status,
+            review.TradeCount,
+            review.NetProfitLoss,
+            review.WinRate,
+            review.ProfitFactor,
+            review.Expectancy,
+            review.AverageRMultiple,
+            review.MaximumDrawdown,
+            review.PlanAdherenceRate,
+            review.PerformanceScore,
+            review.CalculationVersion,
+            review.StatisticsCompletedAt);
+
+    public static WeeklyReviewDetailsResponse Map(WeeklyReviewDetailsModel review) =>
+        new(
+            Map(review.Summary),
+            review.PeriodStartUtc,
+            review.PeriodEndUtc,
+            review.WinningTradeCount,
+            review.LosingTradeCount,
+            review.BreakevenTradeCount,
+            review.GrossProfit,
+            review.GrossLoss,
+            review.LossRate,
+            review.BreakevenRate,
+            review.AverageWinner,
+            review.AverageLoser,
+            review.PayoffRatio,
+            review.MedianRMultiple,
+            review.BestRMultiple,
+            review.WorstRMultiple,
+            review.MaximumDrawdownPercent,
+            review.AverageTradeDurationMinutes,
+            review.MedianTradeDurationMinutes,
+            review.MaximumWinningStreak,
+            review.MaximumLosingStreak,
+            review.LargestWinner,
+            review.LargestLoser,
+            review.InputHash,
+            review.FailureReason,
+            review.Warnings,
+            review.Breakdowns.Select(Map).ToArray(),
+            review.EquityCurve.Select(Map).ToArray(),
+            review.Findings.Select(Map).ToArray(),
+            review.Trades.Select(Map).ToArray());
+
+    public static WeeklyReviewTradeResponse Map(WeeklyReviewTradeSnapshotModel trade) =>
+        new(
+            trade.Id,
+            trade.TradeId,
+            trade.ClosedAt,
+            trade.Instrument,
+            trade.ContractSymbol,
+            (ContractEnums.TradeDirection)trade.Direction,
+            trade.SetupName,
+            (ContractEnums.TradingSession)trade.Session,
+            trade.FollowedTradingPlan,
+            trade.NetProfitLoss,
+            trade.RMultiple,
+            trade.PrimaryEmotion is null ? null : (ContractEnums.TraderEmotion)trade.PrimaryEmotion,
+            trade.DurationMinutes);
+
+    public static WeeklyReviewBreakdownResponse Map(WeeklyReviewBreakdownModel item) =>
+        new(
+            item.Id,
+            (ContractEnums.WeeklyBreakdownDimension)item.Dimension,
+            item.Key,
+            item.DisplayName,
+            item.TradeCount,
+            item.WinningTradeCount,
+            item.LosingTradeCount,
+            item.BreakevenTradeCount,
+            item.NetProfitLoss,
+            item.GrossProfit,
+            item.GrossLoss,
+            item.WinRate,
+            item.ProfitFactor,
+            item.Expectancy,
+            item.AverageNetProfitLoss,
+            item.AverageRMultiple,
+            item.PlanAdherenceRate);
+
+    public static WeeklyReviewEquityPointResponse Map(WeeklyReviewEquityPointModel point) =>
+        new(
+            point.Id,
+            point.WeeklyReviewTradeSnapshotId,
+            point.Sequence,
+            point.Timestamp,
+            point.TradeNetProfitLoss,
+            point.CumulativeNetProfitLoss,
+            point.RunningPeak,
+            point.Drawdown,
+            point.DrawdownPercent);
+
+    public static WeeklyReviewFindingResponse Map(WeeklyReviewFindingModel finding) =>
+        new(
+            finding.Id,
+            (ContractEnums.WeeklyFindingType)finding.FindingType,
+            (ContractEnums.FindingSeverity)finding.Severity,
+            (ContractEnums.FindingSource)finding.Source,
+            finding.Title,
+            finding.Description,
+            finding.Recommendation,
+            finding.SupportingTradeIds);
+
     public static TradingAccountResponse Map(TradingAccountModel account) =>
         new(
             account.Id,

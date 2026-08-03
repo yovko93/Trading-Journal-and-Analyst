@@ -19,11 +19,33 @@ public sealed class WeeklyReviewFinding
         string description,
         string? recommendation,
         DateTimeOffset createdAt)
+        : this(
+            weeklyReviewId,
+            findingType,
+            severity,
+            FindingSource.Manual,
+            title,
+            description,
+            recommendation,
+            createdAt)
+    {
+    }
+
+    public WeeklyReviewFinding(
+        Guid weeklyReviewId,
+        WeeklyFindingType findingType,
+        FindingSeverity severity,
+        FindingSource source,
+        string title,
+        string description,
+        string? recommendation,
+        DateTimeOffset createdAt)
     {
         Id = Guid.NewGuid();
         WeeklyReviewId = Guard.NotEmpty(weeklyReviewId, nameof(weeklyReviewId));
         FindingType = Guard.Defined(findingType, nameof(findingType));
         Severity = Guard.Defined(severity, nameof(severity));
+        Source = Guard.Defined(source, nameof(source));
         Title = Guard.Required(title, nameof(title));
         Description = Guard.Required(description, nameof(description));
         Recommendation = Guard.Optional(recommendation);
@@ -40,6 +62,8 @@ public sealed class WeeklyReviewFinding
 
     public FindingSeverity Severity { get; private set; }
 
+    public FindingSource Source { get; private set; }
+
     public string Title { get; private set; } = string.Empty;
 
     public string Description { get; private set; } = string.Empty;
@@ -49,4 +73,15 @@ public sealed class WeeklyReviewFinding
     public DateTimeOffset CreatedAt { get; private set; }
 
     public IReadOnlyCollection<WeeklyReviewTradeReference> TradeReferences => _tradeReferences;
+
+    public void AddTradeReference(WeeklyReviewTradeReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (reference.WeeklyReviewFindingId != Id)
+        {
+            throw new InvalidOperationException("Trade reference belongs to another finding.");
+        }
+
+        _tradeReferences.Add(reference);
+    }
 }

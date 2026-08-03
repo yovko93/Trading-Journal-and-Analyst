@@ -4,6 +4,7 @@ using TradingCoach.Api.Mapping;
 using TradingCoach.Application.Abstractions;
 using TradingCoach.Application.Models;
 using TradingCoach.Contracts.Importing;
+using DomainImportSource = TradingCoach.Domain.Enums.ImportSource;
 using ContractStatus = TradingCoach.Contracts.Enums.ImportedExecutionStatus;
 using DomainStatus = TradingCoach.Domain.Enums.ImportedExecutionStatus;
 
@@ -24,10 +25,46 @@ public sealed class TradingAccountImportsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [RequestFormLimits(MultipartBodyLengthLimit = 20 * 1024 * 1024)]
     [RequestSizeLimit(20 * 1024 * 1024)]
-    public async Task<ActionResult<TradeImportResponse>> UploadTradovate(
+    public Task<ActionResult<TradeImportResponse>> UploadTradovate(
         Guid tradingAccountId,
         IFormFile file,
         [FromForm] string? sourceTimeZoneId,
+        CancellationToken cancellationToken) =>
+        UploadCsv(
+            tradingAccountId,
+            file,
+            sourceTimeZoneId,
+            DomainImportSource.TradovateCsv,
+            "Tradovate",
+            cancellationToken);
+
+    [HttpPost("topstep")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType<TradeImportResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 20 * 1024 * 1024)]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public Task<ActionResult<TradeImportResponse>> UploadTopstep(
+        Guid tradingAccountId,
+        IFormFile file,
+        [FromForm] string? sourceTimeZoneId,
+        CancellationToken cancellationToken) =>
+        UploadCsv(
+            tradingAccountId,
+            file,
+            sourceTimeZoneId,
+            DomainImportSource.TopstepCsv,
+            "Topstep",
+            cancellationToken);
+
+    private async Task<ActionResult<TradeImportResponse>> UploadCsv(
+        Guid tradingAccountId,
+        IFormFile file,
+        string? sourceTimeZoneId,
+        DomainImportSource source,
+        string sourceDisplayName,
         CancellationToken cancellationToken)
     {
         var maximumSize = configuration.GetValue<long?>("Imports:MaximumFileSizeBytes")
@@ -38,7 +75,7 @@ public sealed class TradingAccountImportsController(
             {
                 Status = 400,
                 Title = "Empty import file",
-                Detail = "Select a non-empty Tradovate CSV file.",
+                Detail = $"Select a non-empty {sourceDisplayName} CSV file.",
             });
         }
 
@@ -56,7 +93,7 @@ public sealed class TradingAccountImportsController(
             {
                 Status = 400,
                 Title = "Unsupported import file",
-                Detail = "Tradovate imports must use a .csv file extension.",
+                Detail = $"{sourceDisplayName} imports must use a .csv file extension.",
             });
         }
 
@@ -72,7 +109,7 @@ public sealed class TradingAccountImportsController(
         }
 
         var result = await importService.ImportAsync(
-            new TradeImportCommand(tradingAccountId, file.FileName, stream, sourceTimeZoneId),
+            new TradeImportCommand(tradingAccountId, source, file.FileName, stream, sourceTimeZoneId),
             cancellationToken);
         return Ok(ApiContractMapper.Map(result));
     }

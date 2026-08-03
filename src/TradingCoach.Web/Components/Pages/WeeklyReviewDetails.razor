@@ -1,0 +1,229 @@
+@page "/weekly-reviews/{ReviewId:guid}"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+@inject ActiveAccountStore ActiveAccountStore
+
+<PageTitle>Weekly Review | TradingCoach</PageTitle>
+
+@if (ErrorMessage is not null)
+{
+    <div class="alert error">@ErrorMessage</div>
+}
+else if (Review is null)
+{
+    <p class="muted">Loading weekly review…</p>
+}
+else
+{
+    <div class="page-heading">
+        <div>
+            <a href="/weekly-reviews">← Weekly reviews</a>
+            <h1>@Review.Summary.WeekStartDate.ToString("MMM d") – @Review.Summary.WeekEndDate.ToString("MMM d, yyyy")</h1>
+            <p class="muted">@Review.Summary.AccountName · @Review.Summary.TimeZoneId · @Review.Summary.CalculationVersion</p>
+        </div>
+        <span class="status @(Review.Summary.Status == WeeklyReviewStatus.StatisticsCompleted ? "success" : "processing")">@Review.Summary.Status</span>
+    </div>
+
+    @if (Review.FailureReason is not null)
+    {
+        <div class="alert error">@Review.FailureReason</div>
+    }
+    @foreach (var warning in Review.Warnings)
+    {
+        <div class="alert warning">@warning</div>
+    }
+
+    <section class="panel">
+        <h2>Summary</h2>
+        <div class="metric-grid review-metrics">
+            <div><strong class="@ProfitClass(Review.Summary.NetProfitLoss)">@Money(Review.Summary.NetProfitLoss)</strong><span>Net P&amp;L</span></div>
+            <div><strong>@Review.Summary.TradeCount</strong><span>Trades</span></div>
+            <div><strong>@Review.WinningTradeCount / @Review.LosingTradeCount / @Review.BreakevenTradeCount</strong><span>Win / loss / BE</span></div>
+            <div><strong>@Percent(Review.Summary.WinRate)</strong><span>Win rate</span></div>
+            <div><strong>@Number(Review.Summary.ProfitFactor)</strong><span>Profit factor</span></div>
+            <div><strong>@Money(Review.Summary.Expectancy)</strong><span>Expectancy / trade</span></div>
+            <div><strong>@Money(Review.AverageWinner)</strong><span>Average winner</span></div>
+            <div><strong>@Money(Review.AverageLoser)</strong><span>Average loser</span></div>
+            <div><strong>@Number(Review.PayoffRatio)</strong><span>Payoff ratio</span></div>
+            <div><strong>@Number(Review.Summary.AverageRMultiple)R</strong><span>Average R</span></div>
+            <div><strong>@Money(Review.Summary.MaximumDrawdown)</strong><span>Max drawdown</span></div>
+            <div><strong>@Percent(Review.Summary.PlanAdherenceRate)</strong><span>Plan adherence</span></div>
+            <div><strong>@Review.MaximumWinningStreak</strong><span>Winning streak</span></div>
+            <div><strong>@Review.MaximumLosingStreak</strong><span>Losing streak</span></div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Equity curve</h2>
+        @if (Review.EquityCurve.Count == 0)
+        {
+            <div class="empty-state">No eligible closed trades in this week.</div>
+        }
+        else
+        {
+            <div class="equity-chart" role="img" aria-label="Weekly cumulative net profit and loss">
+                <svg viewBox="0 0 800 240" preserveAspectRatio="none">
+                    <line x1="0" y1="@ZeroLine" x2="800" y2="@ZeroLine" class="chart-zero" />
+                    <polyline points="@ChartPoints" class="chart-line" />
+                </svg>
+            </div>
+            <p class="muted">Persisted equity points; drawdown is stored as zero or negative, while the summary shows its positive magnitude.</p>
+        }
+    </section>
+
+    <section class="panel">
+        <div class="panel-title-row">
+            <h2>Breakdowns</h2>
+            <label>Sort <select @bind="BreakdownSort"><option value="net">Net P&amp;L</option><option value="count">Trade count</option><option value="win">Win rate</option><option value="expectancy">Expectancy</option><option value="r">Average R</option></select></label>
+        </div>
+        @foreach (var dimension in DisplayDimensions)
+        {
+            var rows = SortedBreakdowns(dimension).ToArray();
+            if (rows.Length > 0)
+            {
+                <h3>@DimensionName(dimension)</h3>
+                <div class="table-wrap compact-table">
+                    <table>
+                        <thead><tr><th>Bucket</th><th>Trades</th><th>Net P&amp;L</th><th>Win rate</th><th>Expectancy</th><th>Average R</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in rows)
+                            {
+                                <tr><td>@row.DisplayName</td><td>@row.TradeCount</td><td class="@ProfitClass(row.NetProfitLoss)">@Money(row.NetProfitLoss)</td><td>@Percent(row.WinRate)</td><td>@Money(row.Expectancy)</td><td>@Number(row.AverageRMultiple)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Statistics-based findings</h2>
+        @if (Review.Findings.Count == 0)
+        {
+            <div class="empty-state">No deterministic rule crossed its configured sample and materiality thresholds.</div>
+        }
+        else
+        {
+            <div class="finding-list">
+                @foreach (var finding in Review.Findings)
+                {
+                    <article class="finding-card">
+                        <div class="panel-title-row"><h3>@finding.Title</h3><span class="status">@finding.FindingType · @finding.Severity</span></div>
+                        <p>@finding.Description</p>
+                        @if (finding.Recommendation is not null)
+                        {
+                            <p><strong>Review prompt:</strong> @finding.Recommendation</p>
+                        }
+                        <p class="muted">Source: @finding.Source · Evidence:
+                            @foreach (var tradeId in finding.SupportingTradeIds)
+                            {
+                                <a href="/trades/@tradeId">@tradeId.ToString()[..8]</a>
+                            }
+                        </p>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Included trades</h2>
+        @if (Review.Trades.Count == 0)
+        {
+            <div class="empty-state">This completed week has no eligible realized trades.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Closed</th><th>Instrument</th><th>Direction</th><th>Setup</th><th>Session</th><th>Plan</th><th>Net P&amp;L</th><th>R</th><th>Emotion</th></tr></thead>
+                    <tbody>
+                        @foreach (var trade in Review.Trades)
+                        {
+                            <tr><td>@trade.ClosedAt.ToString("g")</td><td><a href="/trades/@trade.TradeId"><strong>@trade.Instrument</strong></a><br /><small>@(trade.ContractSymbol ?? "—")</small></td><td>@trade.Direction</td><td>@(trade.SetupName ?? "Unspecified")</td><td>@trade.Session</td><td>@(trade.FollowedTradingPlan ? "Followed" : "Not followed")</td><td class="@ProfitClass(trade.NetProfitLoss)">@Money(trade.NetProfitLoss)</td><td>@Number(trade.RMultiple)</td><td>@(trade.PrimaryEmotion?.ToString() ?? "—")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid ReviewId { get; set; }
+    [SupplyParameterFromQuery(Name = "accountId")] public Guid? AccountId { get; set; }
+    private WeeklyReviewDetailsResponse? Review { get; set; }
+    private string BreakdownSort { get; set; } = "net";
+    private string? ErrorMessage { get; set; }
+    private static readonly WeeklyBreakdownDimension[] DisplayDimensions =
+    [WeeklyBreakdownDimension.Setup, WeeklyBreakdownDimension.Instrument, WeeklyBreakdownDimension.Session,
+     WeeklyBreakdownDimension.Weekday, WeeklyBreakdownDimension.EntryHour, WeeklyBreakdownDimension.Direction,
+     WeeklyBreakdownDimension.PlanAdherence, WeeklyBreakdownDimension.Emotion];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            AccountId ??= await ActiveAccountStore.GetAsync();
+            if (AccountId is null)
+            {
+                ErrorMessage = "Select a trading account from the weekly-review list first.";
+                return;
+            }
+
+            Review = await ApiClient.GetWeeklyReviewAsync(AccountId.Value, ReviewId);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    private IEnumerable<WeeklyReviewBreakdownResponse> SortedBreakdowns(WeeklyBreakdownDimension dimension)
+    {
+        var values = Review!.Breakdowns.Where(item => item.Dimension == dimension);
+        return BreakdownSort switch
+        {
+            "count" => values.OrderByDescending(item => item.TradeCount),
+            "win" => values.OrderByDescending(item => item.WinRate),
+            "expectancy" => values.OrderByDescending(item => item.Expectancy),
+            "r" => values.OrderByDescending(item => item.AverageRMultiple),
+            _ => values.OrderByDescending(item => item.NetProfitLoss),
+        };
+    }
+
+    private string ChartPoints
+    {
+        get
+        {
+            if (Review is null || Review.EquityCurve.Count == 0) return string.Empty;
+            var values = Review.EquityCurve.Select(point => point.CumulativeNetProfitLoss).Append(0m).ToArray();
+            var minimum = values.Min(); var maximum = values.Max(); var range = Math.Max(1m, maximum - minimum);
+            return string.Join(' ', Review.EquityCurve.Select((point, index) =>
+                $"{(Review.EquityCurve.Count == 1 ? 400m : index * 800m / (Review.EquityCurve.Count - 1)):0.##},{(220m - ((point.CumulativeNetProfitLoss - minimum) / range * 200m)):0.##}"));
+        }
+    }
+
+    private decimal ZeroLine
+    {
+        get
+        {
+            if (Review is null || Review.EquityCurve.Count == 0) return 220m;
+            var values = Review.EquityCurve.Select(point => point.CumulativeNetProfitLoss).Append(0m).ToArray();
+            var minimum = values.Min(); var range = Math.Max(1m, values.Max() - minimum);
+            return 220m - ((0m - minimum) / range * 200m);
+        }
+    }
+
+    private string Money(decimal? value) => value is null ? "—" : $"{value.Value:N2} {Review?.Summary.Currency ?? "USD"}";
+    private static string Percent(decimal? value) => value is null ? "—" : value.Value.ToString("P1");
+    private static string Number(decimal? value) => value?.ToString("0.##") ?? "—";
+    private static string ProfitClass(decimal value) => value > 0m ? "profit" : value < 0m ? "loss" : string.Empty;
+    private static string DimensionName(WeeklyBreakdownDimension value) => value switch
+    {
+        WeeklyBreakdownDimension.EntryHour => "Entry hour",
+        WeeklyBreakdownDimension.PlanAdherence => "Plan adherence",
+        _ => value.ToString(),
+    };
+}

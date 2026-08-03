@@ -1,9 +1,231 @@
 @page "/weekly-reviews"
 @attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+@inject ActiveAccountStore ActiveAccountStore
 
 <PageTitle>Weekly Reviews | TradingCoach</PageTitle>
 
-<h1>Weekly Reviews</h1>
-<div class="placeholder-card">
-    <p>Weekly performance reviews will be available after the statistics and AI-analysis milestones.</p>
+<div class="page-heading">
+    <div>
+        <h1>Weekly reviews</h1>
+        <p class="muted">Deterministic realized-performance snapshots. Statistics-based findings are not AI analysis.</p>
+    </div>
 </div>
+
+@if (ErrorMessage is not null)
+{
+    <div class="alert error">@ErrorMessage</div>
+}
+@if (SuccessMessage is not null)
+{
+    <div class="alert success">@SuccessMessage</div>
+}
+
+<section class="panel">
+    <div class="form-row three">
+        <label>
+            Trading account
+            <select value="@SelectedAccountId" @onchange="AccountChangedAsync">
+                <option value="">Select an account</option>
+                @foreach (var account in Accounts)
+                {
+                    <option value="@account.Id">@account.Name · @account.Currency</option>
+                }
+            </select>
+        </label>
+        <label>
+            Completed week (Monday)
+            <input type="date" @bind="WeekStartDate" />
+            <small>The review includes trades closed before the next Monday.</small>
+        </label>
+        <label>
+            Trading time zone
+            <input @bind="TimeZoneId" />
+            <small>IANA time zone used for weekly boundaries and timing breakdowns.</small>
+        </label>
+    </div>
+    <div class="button-row">
+        <button class="primary" type="button" @onclick="GenerateAsync" disabled="@(!CanGenerate)">
+            @(IsGenerating ? "Calculating statistics…" : "Generate review")
+        </button>
+        <label class="inline-check"><input type="checkbox" @bind="ForceRecalculate" /> Force recalculation</label>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-title-row">
+        <h2>Review history</h2>
+        <button class="secondary" type="button" @onclick="LoadReviewsAsync" disabled="@(SelectedAccountId is null || IsLoading)">Refresh</button>
+    </div>
+    @if (SelectedAccountId is null)
+    {
+        <div class="empty-state">Select a trading account.</div>
+    }
+    else if (IsLoading)
+    {
+        <p class="muted">Loading weekly reviews…</p>
+    }
+    else if (ReviewPage is null || ReviewPage.Items.Count == 0)
+    {
+        <div class="empty-state">No reviews yet. Select a completed week and generate the first snapshot.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Week</th><th>Status</th><th>Trades</th><th>Net P&amp;L</th><th>Win rate</th><th>Profit factor</th><th>Expectancy</th><th>Max drawdown</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var review in ReviewPage.Items)
+                    {
+                        <tr>
+                            <td><strong>@review.WeekStartDate.ToString("MMM d") – @review.WeekEndDate.ToString("MMM d, yyyy")</strong><br /><small>@review.TimeZoneId</small></td>
+                            <td><span class="status @StatusClass(review.Status)">@FormatStatus(review.Status)</span></td>
+                            <td>@review.TradeCount</td>
+                            <td class="@ProfitClass(review.NetProfitLoss)">@Money(review.NetProfitLoss, review.Currency)</td>
+                            <td>@Percent(review.WinRate)</td>
+                            <td>@Number(review.ProfitFactor)</td>
+                            <td>@Money(review.Expectancy, review.Currency)</td>
+                            <td>@Money(review.MaximumDrawdown, review.Currency)</td>
+                            <td><a href="/weekly-reviews/@review.Id?accountId=@review.AccountId">Details</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private List<TradingAccountResponse> Accounts { get; set; } = [];
+    private PagedResponse<WeeklyReviewSummaryResponse>? ReviewPage { get; set; }
+    private Guid? SelectedAccountId { get; set; }
+    private DateOnly WeekStartDate { get; set; }
+    private string TimeZoneId { get; set; } = "America/New_York";
+    private bool ForceRecalculate { get; set; }
+    private bool IsGenerating { get; set; }
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+    private bool CanGenerate => SelectedAccountId is not null && !IsGenerating && WeekStartDate.DayOfWeek == DayOfWeek.Monday;
+
+    protected override async Task OnInitializedAsync()
+    {
+        WeekStartDate = MostRecentlyCompletedWeek(TimeZoneId);
+        try
+        {
+            Accounts = (await ApiClient.GetAccountsAsync()).ToList();
+            SelectedAccountId = await ActiveAccountStore.GetAsync();
+            if (SelectedAccountId is null && Accounts.Count > 0)
+            {
+                SelectedAccountId = Accounts[0].Id;
+            }
+
+            await LoadReviewsAsync();
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    private async Task AccountChangedAsync(ChangeEventArgs eventArgs)
+    {
+        SelectedAccountId = Guid.TryParse(eventArgs.Value?.ToString(), out var accountId) ? accountId : null;
+        if (SelectedAccountId is not null)
+        {
+            await ActiveAccountStore.SetAsync(SelectedAccountId.Value);
+        }
+
+        SuccessMessage = null;
+        await LoadReviewsAsync();
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (!CanGenerate || SelectedAccountId is null)
+        {
+            return;
+        }
+
+        IsGenerating = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+        try
+        {
+            var result = await ApiClient.GenerateWeeklyReviewAsync(
+                SelectedAccountId.Value,
+                new GenerateWeeklyReviewRequest
+                {
+                    WeekStartDate = WeekStartDate,
+                    TimeZoneId = TimeZoneId,
+                    ForceRecalculate = ForceRecalculate,
+                });
+            SuccessMessage = result.Recalculated
+                ? "The review snapshot was recalculated from changed or explicitly refreshed inputs."
+                : "The review is ready. Unchanged inputs reuse the existing snapshot.";
+            await LoadReviewsAsync();
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+        finally
+        {
+            IsGenerating = false;
+        }
+    }
+
+    private async Task LoadReviewsAsync()
+    {
+        if (SelectedAccountId is null)
+        {
+            ReviewPage = null;
+            return;
+        }
+
+        IsLoading = true;
+        try
+        {
+            ReviewPage = await ApiClient.GetWeeklyReviewsAsync(SelectedAccountId.Value);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private static DateOnly MostRecentlyCompletedWeek(string timeZoneId)
+    {
+        try
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
+            var daysSinceMonday = ((int)localDate.DayOfWeek + 6) % 7;
+            return localDate.AddDays(-daysSinceMonday - 7);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return MostRecentlyCompletedWeek("UTC");
+        }
+    }
+
+    private static string Money(decimal? value, string currency) => value is null ? "—" : $"{value.Value:N2} {currency}";
+    private static string Percent(decimal? value) => value is null ? "—" : value.Value.ToString("P1");
+    private static string Number(decimal? value) => value?.ToString("0.##") ?? "—";
+    private static string ProfitClass(decimal value) => value > 0m ? "profit" : value < 0m ? "loss" : string.Empty;
+    private static string FormatStatus(WeeklyReviewStatus status) => status == WeeklyReviewStatus.StatisticsCompleted
+        ? "Statistics completed"
+        : status.ToString();
+    private static string StatusClass(WeeklyReviewStatus status) => status switch
+    {
+        WeeklyReviewStatus.StatisticsCompleted or WeeklyReviewStatus.Completed => "success",
+        WeeklyReviewStatus.Failed => "error",
+        _ => "processing",
+    };
+}

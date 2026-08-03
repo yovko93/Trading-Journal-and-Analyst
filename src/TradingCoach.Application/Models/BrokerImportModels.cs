@@ -36,6 +36,7 @@ public sealed record BrokerFileParseResult(
 
 public sealed record TradeImportCommand(
     Guid TradingAccountId,
+    ImportSource Source,
     string OriginalFileName,
     Stream Content,
     string? SourceTimeZoneId);

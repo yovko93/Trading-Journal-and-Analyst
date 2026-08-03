@@ -13,10 +13,12 @@ internal sealed class WeeklyReviewFindingConfiguration : IEntityTypeConfiguratio
         builder.HasKey(finding => finding.Id);
         builder.Property(finding => finding.FindingType).HasConversion<string>().HasMaxLength(32);
         builder.Property(finding => finding.Severity).HasConversion<string>().HasMaxLength(24);
+        builder.Property(finding => finding.Source).HasConversion<string>().HasMaxLength(24);
         builder.Property(finding => finding.Title).HasMaxLength(200).IsRequired();
         builder.Property(finding => finding.Description).HasMaxLength(8000).IsRequired();
         builder.Property(finding => finding.Recommendation).HasMaxLength(4000);
         builder.HasIndex(finding => new { finding.WeeklyReviewId, finding.Severity });
+        builder.HasIndex(finding => new { finding.WeeklyReviewId, finding.Source });
 
         builder.HasMany(finding => finding.TradeReferences)
             .WithOne(reference => reference.WeeklyReviewFinding)

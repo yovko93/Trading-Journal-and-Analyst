@@ -109,6 +109,73 @@ public sealed class ImportWorkflowTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task PerformanceExportReconstructsRepeatedFillsAndCreatesClosedTrades()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var account = await AuthenticationAndOwnershipTests.CreateAccountAsync(client, "Performance export");
+        var prefix = Guid.NewGuid().ToString("N");
+        var csv = "symbol,_priceFormat,_priceFormatType,_tickSize,buyFillId,sellFillId,qty,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration\n"
+            + $"MNQU6,-2,0,0.25,{prefix}-buy-1,{prefix}-sell-1,2,100,105,$20.00,07/28/2026 10:00:00,07/28/2026 10:01:00,60sec\n"
+            + $"MNQU6,-2,0,0.25,{prefix}-buy-1,{prefix}-sell-2,1,100,106,$12.00,07/28/2026 10:00:00,07/28/2026 10:02:00,120sec\n"
+            + $"NQU6,-2,0,0.25,{prefix}-buy-2,{prefix}-sell-3,1,200,205,$(100.00),07/28/2026 13:01:00,07/28/2026 13:00:00,60sec";
+
+        var result = await UploadAsync(client, account.Id, csv, "performance.csv");
+        var trades = await client.GetFromJsonAsync<PagedResponse<TradeResponse>>(
+            $"/api/trades?tradingAccountId={account.Id:D}&pageSize=10");
+
+        result.Status.Should().Be(ImportStatus.Completed);
+        result.TotalRows.Should().Be(3);
+        result.ImportedRows.Should().Be(5);
+        result.CreatedExecutions.Should().Be(5);
+        result.CreatedTrades.Should().Be(2);
+        trades!.Items.Should().HaveCount(2);
+        trades.Items.Should().OnlyContain(trade => trade.Status == TradeStatus.Closed);
+        trades.Items.Should().Contain(trade => trade.Instrument == "MNQ"
+            && trade.Direction == TradeDirection.Long
+            && trade.NetProfitLoss == 32m);
+        trades.Items.Should().Contain(trade => trade.Instrument == "NQ"
+            && trade.Direction == TradeDirection.Short
+            && trade.NetProfitLoss == 100m);
+    }
+
+    [Fact]
+    public async Task TopstepExportCreatesClosedTradesWithGrossPnlAndCosts()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var account = await AuthenticationAndOwnershipTests.CreateAccountAsync(client, "Topstep export");
+        var prefix = Guid.NewGuid().ToString("N");
+        var csv = "Id,ContractName,EnteredAt,ExitedAt,EntryPrice,ExitPrice,Fees,PnL,Size,Type,TradeDay,TradeDuration,Commissions\n"
+            + $"{prefix}-1,MNQU6,07/10/2026 10:00:00 +03:00,07/10/2026 10:01:00 +03:00,100,105,0.72,20,2,Long,07/10/2026 00:00:00 -05:00,00:01:00,0.50\n"
+            + $"{prefix}-2,NQU6,07/10/2026 11:00:00 +03:00,07/10/2026 11:01:00 +03:00,200,198,1.20,40,1,Short,07/10/2026 00:00:00 -05:00,00:01:00,0.50";
+        using var content = AuthenticationAndOwnershipTests.CsvContent(csv, "topstep.csv");
+
+        var response = await client.PostAsync(
+            $"/api/trading-accounts/{account.Id:D}/imports/topstep",
+            content);
+        var result = await response.Content.ReadFromJsonAsync<TradeImportResponse>();
+        var trades = await client.GetFromJsonAsync<PagedResponse<TradeResponse>>(
+            $"/api/trades?tradingAccountId={account.Id:D}&pageSize=10");
+        var history = await client.GetFromJsonAsync<IReadOnlyList<ImportBatchResponse>>(
+            $"/api/trading-accounts/{account.Id:D}/imports");
+
+        response.EnsureSuccessStatusCode();
+        result!.Status.Should().Be(ImportStatus.Completed);
+        result.TotalRows.Should().Be(2);
+        result.ImportedRows.Should().Be(4);
+        result.CreatedExecutions.Should().Be(4);
+        result.CreatedTrades.Should().Be(2);
+        trades!.Items.Should().Contain(trade => trade.Instrument == "MNQ"
+            && trade.Direction == TradeDirection.Long
+            && trade.GrossProfitLoss == 20m
+            && trade.NetProfitLoss == 18.78m);
+        trades.Items.Should().Contain(trade => trade.Instrument == "NQ"
+            && trade.Direction == TradeDirection.Short
+            && trade.GrossProfitLoss == 40m
+            && trade.NetProfitLoss == 38.3m);
+        history.Should().ContainSingle().Which.Source.Should().Be(ImportSource.TopstepCsv);
+    }
+
+    [Fact]
     public async Task ReversalPersistsTwoTradeExecutionFragments()
     {
         using var client = await CreateAuthenticatedClientAsync();

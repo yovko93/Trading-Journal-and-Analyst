@@ -37,6 +37,12 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public DbSet<WeeklyReviewTradeReference> WeeklyReviewTradeReferences => Set<WeeklyReviewTradeReference>();
 
+    public DbSet<WeeklyReviewTradeSnapshot> WeeklyReviewTradeSnapshots => Set<WeeklyReviewTradeSnapshot>();
+
+    public DbSet<WeeklyReviewBreakdown> WeeklyReviewBreakdowns => Set<WeeklyReviewBreakdown>();
+
+    public DbSet<WeeklyReviewEquityPoint> WeeklyReviewEquityPoints => Set<WeeklyReviewEquityPoint>();
+
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
 
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
@@ -239,6 +245,183 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
                 && trade.Status == TradeStatus.Open)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
+
+    public void AddWeeklyReview(WeeklyReview review) => WeeklyReviews.Add(review);
+
+    public void AddWeeklyReviewCalculationChildren(
+        IReadOnlyCollection<WeeklyReviewTradeSnapshot> snapshots,
+        IReadOnlyCollection<WeeklyReviewBreakdown> breakdowns,
+        IReadOnlyCollection<WeeklyReviewEquityPoint> equityPoints,
+        IReadOnlyCollection<WeeklyReviewFinding> findings)
+    {
+        WeeklyReviewTradeSnapshots.AddRange(snapshots);
+        WeeklyReviewBreakdowns.AddRange(breakdowns);
+        WeeklyReviewFindings.AddRange(findings);
+        WeeklyReviewEquityPoints.AddRange(equityPoints);
+    }
+
+    public Task<WeeklyReview?> FindWeeklyReviewByKeyAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        DateOnly weekStartDate,
+        string timeZoneId,
+        bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<WeeklyReview> query = WeeklyReviews
+            .Include(review => review.TradingAccount)
+            .Include(review => review.TradeSnapshots)
+            .Include(review => review.Breakdowns)
+            .Include(review => review.EquityPoints)
+            .Include(review => review.Findings)
+                .ThenInclude(finding => finding.TradeReferences)
+            .AsSplitQuery();
+        if (!tracking)
+        {
+            query = query.AsNoTracking();
+        }
+
+        return query.SingleOrDefaultAsync(
+            review => review.TradingAccountId == tradingAccountId
+                && review.TradingAccount!.UserId == userId
+                && review.WeekStartDate == weekStartDate
+                && review.TimeZoneId == timeZoneId,
+            cancellationToken);
+    }
+
+    public Task<WeeklyReview?> FindWeeklyReviewAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        Guid weeklyReviewId,
+        bool includeDetails,
+        bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<WeeklyReview> query = WeeklyReviews.Include(review => review.TradingAccount);
+        if (includeDetails)
+        {
+            query = query
+                .Include(review => review.TradeSnapshots)
+                .Include(review => review.Breakdowns)
+                .Include(review => review.EquityPoints)
+                .Include(review => review.Findings)
+                    .ThenInclude(finding => finding.TradeReferences)
+                .AsSplitQuery();
+        }
+
+        if (!tracking)
+        {
+            query = query.AsNoTracking();
+        }
+
+        return query.SingleOrDefaultAsync(
+            review => review.Id == weeklyReviewId
+                && review.TradingAccountId == tradingAccountId
+                && review.TradingAccount!.UserId == userId,
+            cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<WeeklyReview> Items, int TotalCount)> ListWeeklyReviewsAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        DateOnly? fromWeek,
+        DateOnly? toWeek,
+        WeeklyReviewStatus? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = WeeklyReviews
+            .AsNoTracking()
+            .Include(review => review.TradingAccount)
+            .Where(review => review.TradingAccountId == tradingAccountId
+                && review.TradingAccount!.UserId == userId);
+        if (fromWeek is not null)
+        {
+            query = query.Where(review => review.WeekStartDate >= fromWeek);
+        }
+
+        if (toWeek is not null)
+        {
+            query = query.Where(review => review.WeekStartDate <= toWeek);
+        }
+
+        if (status is not null)
+        {
+            query = query.Where(review => review.Status == status);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(review => review.WeekStartDate)
+            .ThenBy(review => review.TimeZoneId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<Trade>> ListEligibleWeeklyReviewTradesAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        DateTimeOffset periodStartUtc,
+        DateTimeOffset periodEndUtc,
+        CancellationToken cancellationToken) =>
+        await Trades
+            .AsNoTracking()
+            .Where(trade => trade.TradingAccountId == tradingAccountId
+                && trade.TradingAccount!.UserId == userId
+                && trade.Status == TradeStatus.Closed
+                && trade.ClosedAt != null
+                && trade.ClosedAt >= periodStartUtc
+                && trade.ClosedAt < periodEndUtc)
+            .Include(trade => trade.Executions)
+            .Include(trade => trade.JournalEntries)
+            .AsSplitQuery()
+            .OrderBy(trade => trade.ClosedAt)
+            .ThenBy(trade => trade.OpenedAt)
+            .ThenBy(trade => trade.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task DeleteWeeklyReviewCalculationChildrenAsync(
+        WeeklyReview review,
+        CancellationToken cancellationToken)
+    {
+        await WeeklyReviewEquityPoints
+            .Where(point => point.WeeklyReviewId == review.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await WeeklyReviewBreakdowns
+            .Where(breakdown => breakdown.WeeklyReviewId == review.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await WeeklyReviewTradeSnapshots
+            .Where(snapshot => snapshot.WeeklyReviewId == review.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await WeeklyReviewFindings
+            .Where(finding => finding.WeeklyReviewId == review.Id
+                && finding.Source == FindingSource.StatisticsEngine)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        var calculationEntries = ChangeTracker.Entries()
+            .Where(entry => entry.Entity switch
+            {
+                WeeklyReviewTradeReference reference => review.Findings
+                    .Any(finding => finding.Source == FindingSource.StatisticsEngine
+                        && finding.Id == reference.WeeklyReviewFindingId),
+                WeeklyReviewFinding finding => finding.WeeklyReviewId == review.Id
+                    && finding.Source == FindingSource.StatisticsEngine,
+                WeeklyReviewEquityPoint point => point.WeeklyReviewId == review.Id,
+                WeeklyReviewBreakdown breakdown => breakdown.WeeklyReviewId == review.Id,
+                WeeklyReviewTradeSnapshot snapshot => snapshot.WeeklyReviewId == review.Id,
+                _ => false,
+            })
+            .ToArray();
+        foreach (var entry in calculationEntries)
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        review.ClearCalculationChildren();
+    }
 
     public async Task<ITradingCoachTransaction> BeginTransactionAsync(
         CancellationToken cancellationToken) =>

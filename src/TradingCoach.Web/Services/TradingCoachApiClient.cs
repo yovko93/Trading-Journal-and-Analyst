@@ -8,6 +8,7 @@ using TradingCoach.Contracts.Enums;
 using TradingCoach.Contracts.Importing;
 using TradingCoach.Contracts.Trades;
 using TradingCoach.Contracts.TradingAccounts;
+using TradingCoach.Contracts.WeeklyReviews;
 
 namespace TradingCoach.Web.Services;
 
@@ -93,13 +94,20 @@ public sealed class TradingCoachApiClient(
             request,
             cancellationToken);
 
-    public async Task<TradeImportResponse> ImportTradovateAsync(
+    public async Task<TradeImportResponse> ImportBrokerCsvAsync(
         Guid accountId,
+        ImportSource source,
         string fileName,
         Stream stream,
         string sourceTimeZoneId,
         CancellationToken cancellationToken = default)
     {
+        var sourceRoute = source switch
+        {
+            ImportSource.TradovateCsv => "tradovate",
+            ImportSource.TopstepCsv => "topstep",
+            _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unsupported broker CSV source."),
+        };
         using var response = await SendAuthorizedAsync(
             () =>
             {
@@ -113,7 +121,7 @@ public sealed class TradingCoachApiClient(
                 fileContent.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
                 content.Add(fileContent, "file", Path.GetFileName(fileName));
                 content.Add(new StringContent(sourceTimeZoneId), "sourceTimeZoneId");
-                return new(HttpMethod.Post, $"/api/trading-accounts/{accountId:D}/imports/tradovate")
+                return new(HttpMethod.Post, $"/api/trading-accounts/{accountId:D}/imports/{sourceRoute}")
                 {
                     Content = content,
                 };
@@ -176,6 +184,32 @@ public sealed class TradingCoachApiClient(
 
     public Task<TradeResponse> GetTradeAsync(Guid tradeId, CancellationToken cancellationToken = default) =>
         GetAuthorizedAsync<TradeResponse>($"/api/trades/{tradeId:D}", cancellationToken);
+
+    public Task<WeeklyReviewGenerationResponse> GenerateWeeklyReviewAsync(
+        Guid accountId,
+        GenerateWeeklyReviewRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<GenerateWeeklyReviewRequest, WeeklyReviewGenerationResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews",
+            request,
+            cancellationToken);
+
+    public Task<PagedResponse<WeeklyReviewSummaryResponse>> GetWeeklyReviewsAsync(
+        Guid accountId,
+        int page = 1,
+        int pageSize = 25,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<PagedResponse<WeeklyReviewSummaryResponse>>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews?page={page}&pageSize={pageSize}",
+            cancellationToken);
+
+    public Task<WeeklyReviewDetailsResponse> GetWeeklyReviewAsync(
+        Guid accountId,
+        Guid reviewId,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<WeeklyReviewDetailsResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}",
+            cancellationToken);
 
     private HttpClient Client => httpClientFactory.CreateClient("TradingCoach.Api");
 

@@ -96,6 +96,7 @@ public enum TraderEmotion
 public enum ImportSource
 {
     TradovateCsv,
+    TopstepCsv,
     NinjaTraderCsv,
     InteractiveBrokersCsv,
     Manual,
@@ -120,4 +121,61 @@ public enum ImportedExecutionStatus
     Grouped,
     Skipped,
     Failed,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WeeklyReviewStatus
+{
+    Pending,
+    CalculatingStatistics,
+    StatisticsCompleted,
+    AwaitingAiAnalysis,
+    Completed,
+    Failed,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WeeklyBreakdownDimension
+{
+    Instrument,
+    Contract,
+    Setup,
+    Session,
+    Weekday,
+    EntryHour,
+    ExitHour,
+    Direction,
+    PlanAdherence,
+    Emotion,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WeeklyFindingType
+{
+    Strength,
+    Weakness,
+    RuleViolation,
+    BehavioralPattern,
+    RiskIssue,
+    SetupPerformance,
+    TimingPattern,
+    Recommendation,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum FindingSeverity
+{
+    Informational,
+    Low,
+    Medium,
+    High,
+    Critical,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum FindingSource
+{
+    StatisticsEngine,
+    AiAgent,
+    Manual,
 }

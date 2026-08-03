@@ -3,12 +3,12 @@
 @inject TradingCoachApiClient ApiClient
 @inject ActiveAccountStore ActiveAccountStore
 
-<PageTitle>Tradovate Imports | TradingCoach</PageTitle>
+<PageTitle>Broker Imports | TradingCoach</PageTitle>
 
 <div class="page-heading">
     <div>
-        <h1>Tradovate imports</h1>
-        <p class="muted">Upload execution CSV files. Exact files and repeated executions are detected automatically.</p>
+        <h1>Broker imports</h1>
+        <p class="muted">Upload Tradovate or Topstep CSV files. Exact files and repeated executions are detected automatically.</p>
     </div>
 </div>
 
@@ -25,7 +25,7 @@
 }
 
 <section class="panel import-panel">
-    <div class="form-row three">
+    <div class="form-row four">
         <label>
             Trading account
             <select value="@SelectedAccountId" @onchange="AccountChangedAsync">
@@ -37,12 +37,19 @@
             </select>
         </label>
         <label>
+            Broker CSV format
+            <select @bind="SelectedSource">
+                <option value="@ImportSource.TradovateCsv">Tradovate</option>
+                <option value="@ImportSource.TopstepCsv">Topstep</option>
+            </select>
+        </label>
+        <label>
             Source time zone
             <input @bind="SourceTimeZoneId" />
             <small>Used only for timestamps without an offset.</small>
         </label>
         <label>
-            Tradovate CSV
+            @SourceDisplayName CSV
             <InputFile OnChange="FileSelected" accept=".csv,text/csv" />
             <small>@(SelectedFile is null ? "Maximum 20 MB" : $"{SelectedFile.Name} · {SelectedFile.Size / 1024d:N1} KB")</small>
         </label>
@@ -111,13 +118,14 @@
         <div class="table-wrap">
             <table>
                 <thead>
-                    <tr><th>Created</th><th>File</th><th>Status</th><th>Rows</th><th>Trades</th><th></th></tr>
+                    <tr><th>Created</th><th>Source</th><th>File</th><th>Status</th><th>Rows</th><th>Trades</th><th></th></tr>
                 </thead>
                 <tbody>
                     @foreach (var batch in History)
                     {
                         <tr>
                             <td>@batch.CreatedAt.ToLocalTime().ToString("g")</td>
+                            <td>@FormatSource(batch.Source)</td>
                             <td>@SafeDisplay(batch.OriginalFileName)</td>
                             <td><span class="status @StatusClass(batch.Status)">@FormatStatus(batch.Status)</span></td>
                             <td>@batch.ImportedRows imported · @batch.SkippedRows skipped · @batch.FailedRows failed</td>
@@ -136,6 +144,7 @@
     private List<TradingAccountResponse> Accounts { get; set; } = [];
     private List<ImportBatchResponse> History { get; set; } = [];
     private Guid? SelectedAccountId { get; set; }
+    private ImportSource SelectedSource { get; set; } = ImportSource.TradovateCsv;
     private string SourceTimeZoneId { get; set; } = "America/New_York";
     private IBrowserFile? SelectedFile { get; set; }
     private TradeImportResponse? LastResult { get; set; }
@@ -144,6 +153,7 @@
     private bool IsLoadingHistory { get; set; }
     private string? ErrorMessage { get; set; }
     private bool CanUpload => !IsUploading && SelectedAccountId is not null && SelectedFile is not null;
+    private string SourceDisplayName => FormatSource(SelectedSource);
 
     protected override async Task OnInitializedAsync()
     {
@@ -199,8 +209,9 @@
         try
         {
             await using var stream = SelectedFile.OpenReadStream(MaximumFileSize);
-            LastResult = await ApiClient.ImportTradovateAsync(
+            LastResult = await ApiClient.ImportBrokerCsvAsync(
                 SelectedAccountId.Value,
+                SelectedSource,
                 SelectedFile.Name,
                 stream,
                 SourceTimeZoneId);
@@ -247,6 +258,13 @@
     private string RowsLink(Guid batchId) => $"/imports/{SelectedAccountId:D}/{batchId:D}";
 
     private static string SafeDisplay(string fileName) => Path.GetFileName(fileName);
+
+    private static string FormatSource(ImportSource source) => source switch
+    {
+        ImportSource.TradovateCsv => "Tradovate",
+        ImportSource.TopstepCsv => "Topstep",
+        _ => source.ToString(),
+    };
 
     private static string FormatStatus(ImportStatus status) => status == ImportStatus.CompletedWithErrors
         ? "Completed with errors"

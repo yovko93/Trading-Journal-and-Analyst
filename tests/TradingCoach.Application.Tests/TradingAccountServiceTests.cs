@@ -155,6 +155,56 @@ public sealed class TradingAccountServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Trade>>([]);
 
+        public void AddWeeklyReview(WeeklyReview review)
+        {
+        }
+
+        public void AddWeeklyReviewCalculationChildren(
+            IReadOnlyCollection<WeeklyReviewTradeSnapshot> snapshots,
+            IReadOnlyCollection<WeeklyReviewBreakdown> breakdowns,
+            IReadOnlyCollection<WeeklyReviewEquityPoint> equityPoints,
+            IReadOnlyCollection<WeeklyReviewFinding> findings)
+        {
+        }
+
+        public Task<WeeklyReview?> FindWeeklyReviewByKeyAsync(
+            Guid tradingAccountId,
+            Guid userId,
+            DateOnly weekStartDate,
+            string timeZoneId,
+            bool tracking,
+            CancellationToken cancellationToken) => Task.FromResult<WeeklyReview?>(null);
+
+        public Task<WeeklyReview?> FindWeeklyReviewAsync(
+            Guid tradingAccountId,
+            Guid userId,
+            Guid weeklyReviewId,
+            bool includeDetails,
+            bool tracking,
+            CancellationToken cancellationToken) => Task.FromResult<WeeklyReview?>(null);
+
+        public Task<(IReadOnlyList<WeeklyReview> Items, int TotalCount)> ListWeeklyReviewsAsync(
+            Guid tradingAccountId,
+            Guid userId,
+            DateOnly? fromWeek,
+            DateOnly? toWeek,
+            WeeklyReviewStatus? status,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<(IReadOnlyList<WeeklyReview>, int)>(([], 0));
+
+        public Task<IReadOnlyList<Trade>> ListEligibleWeeklyReviewTradesAsync(
+            Guid tradingAccountId,
+            Guid userId,
+            DateTimeOffset periodStartUtc,
+            DateTimeOffset periodEndUtc,
+            CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Trade>>([]);
+
+        public Task DeleteWeeklyReviewCalculationChildrenAsync(
+            WeeklyReview review,
+            CancellationToken cancellationToken) => Task.CompletedTask;
+
         public Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
             Task.FromResult<ITradingCoachTransaction>(new FakeTransaction());
 

@@ -83,6 +83,51 @@ public interface ITradingCoachDbContext
         Guid tradingAccountId,
         CancellationToken cancellationToken);
 
+    void AddWeeklyReview(WeeklyReview review);
+
+    void AddWeeklyReviewCalculationChildren(
+        IReadOnlyCollection<WeeklyReviewTradeSnapshot> snapshots,
+        IReadOnlyCollection<WeeklyReviewBreakdown> breakdowns,
+        IReadOnlyCollection<WeeklyReviewEquityPoint> equityPoints,
+        IReadOnlyCollection<WeeklyReviewFinding> findings);
+
+    Task<WeeklyReview?> FindWeeklyReviewByKeyAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        DateOnly weekStartDate,
+        string timeZoneId,
+        bool tracking,
+        CancellationToken cancellationToken);
+
+    Task<WeeklyReview?> FindWeeklyReviewAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        Guid weeklyReviewId,
+        bool includeDetails,
+        bool tracking,
+        CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<WeeklyReview> Items, int TotalCount)> ListWeeklyReviewsAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        DateOnly? fromWeek,
+        DateOnly? toWeek,
+        WeeklyReviewStatus? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Trade>> ListEligibleWeeklyReviewTradesAsync(
+        Guid tradingAccountId,
+        Guid userId,
+        DateTimeOffset periodStartUtc,
+        DateTimeOffset periodEndUtc,
+        CancellationToken cancellationToken);
+
+    Task DeleteWeeklyReviewCalculationChildrenAsync(
+        WeeklyReview review,
+        CancellationToken cancellationToken);
+
     Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

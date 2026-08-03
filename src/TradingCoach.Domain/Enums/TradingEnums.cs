@@ -93,6 +93,7 @@ public enum ScreenshotType
 public enum ImportSource
 {
     TradovateCsv,
+    TopstepCsv,
     NinjaTraderCsv,
     InteractiveBrokersCsv,
     Manual,
@@ -121,9 +122,31 @@ public enum WeeklyReviewStatus
 {
     Pending,
     CalculatingStatistics,
+    StatisticsCompleted,
     AwaitingAiAnalysis,
     Completed,
     Failed,
+}
+
+public enum WeeklyBreakdownDimension
+{
+    Instrument,
+    Contract,
+    Setup,
+    Session,
+    Weekday,
+    EntryHour,
+    ExitHour,
+    Direction,
+    PlanAdherence,
+    Emotion,
+}
+
+public enum FindingSource
+{
+    StatisticsEngine,
+    AiAgent,
+    Manual,
 }
 
 public enum WeeklyFindingType

@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="Fixtures\Tradovate\*.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\Topstep\*.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

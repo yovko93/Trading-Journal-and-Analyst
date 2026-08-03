@@ -12,7 +12,14 @@ public static class DependencyInjection
         services.AddScoped<ITradeService, TradeService>();
         services.AddScoped<ITradeImportService, TradeImportService>();
         services.AddScoped<IExecutionGroupingService, ExecutionGroupingService>();
+        services.AddScoped<IWeeklyReviewService, WeeklyReviewService>();
+        services.AddScoped<IWeeklyReviewAiInputBuilder, WeeklyReviewAiInputBuilder>();
         services.AddSingleton<TradeStatisticsCalculator>();
+        services.AddSingleton<IWeeklyEquityCurveCalculator, WeeklyEquityCurveCalculator>();
+        services.AddSingleton<IWeeklyStatisticsCalculator, WeeklyStatisticsCalculator>();
+        services.AddSingleton<IWeeklyBreakdownGenerator, WeeklyBreakdownGenerator>();
+        services.AddSingleton<IWeeklyPatternDetector, WeeklyPatternDetector>();
+        services.AddSingleton<IWeeklyInputHasher, WeeklyInputHasher>();
         return services;
     }
 }

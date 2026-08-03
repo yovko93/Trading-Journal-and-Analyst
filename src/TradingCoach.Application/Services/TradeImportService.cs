@@ -25,7 +25,9 @@ internal sealed class TradeImportService(
         var userId = GetRequiredUserId();
         _ = await dbContext.FindTradingAccountAsync(command.TradingAccountId, userId, cancellationToken)
             ?? throw new EntityNotFoundException(nameof(TradingAccount), command.TradingAccountId);
-        var parser = parsers.Single(parser => parser.Source == ImportSource.TradovateCsv);
+        var parser = parsers.SingleOrDefault(parser => parser.Source == command.Source)
+            ?? throw new TradingCoach.Domain.Exceptions.DomainValidationException(
+                $"Import source '{command.Source}' is not supported.");
         var (buffer, fileHash) = await BufferAndHashAsync(command.Content, cancellationToken);
         await using var bufferedContent = buffer;
         var duplicateBatch = await dbContext.FindImportBatchByHashAsync(

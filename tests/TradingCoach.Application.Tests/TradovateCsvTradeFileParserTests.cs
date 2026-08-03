@@ -25,6 +25,60 @@ public sealed class TradovateCsvTradeFileParserTests
     }
 
     [Fact]
+    public async Task ParsesPerformanceExportAndReconstructsUniqueFills()
+    {
+        var path = Path.Combine(
+            AppContext.BaseDirectory,
+            "Fixtures",
+            "Tradovate",
+            "performance-matched-fills.csv");
+        await using var stream = File.OpenRead(path);
+
+        var result = await _parser.ParseAsync(stream, new("America/New_York"), CancellationToken.None);
+
+        result.IsFatal.Should().BeFalse();
+        result.TotalRows.Should().Be(3);
+        result.Errors.Should().BeEmpty();
+        result.Rows.Should().HaveCount(5);
+        var repeatedBuy = result.Rows.Single(row => row.ExternalExecutionId == "buy-1");
+        repeatedBuy.Side.Should().Be(TradingCoach.Domain.Enums.ExecutionSide.Buy);
+        repeatedBuy.Quantity.Should().Be(3m);
+        repeatedBuy.Price.Should().Be(100m);
+        repeatedBuy.Instrument.Should().Be("MNQ");
+        repeatedBuy.ContractSymbol.Should().Be("MNQU6");
+        repeatedBuy.ExecutedAt.Should().Be(
+            new DateTimeOffset(2026, 7, 28, 14, 0, 0, TimeSpan.Zero));
+        result.Rows.Single(row => row.ExternalExecutionId == "sell-3").ExecutedAt
+            .Should().BeBefore(result.Rows.Single(row => row.ExternalExecutionId == "buy-2").ExecutedAt);
+    }
+
+    [Fact]
+    public async Task PerformanceExportWithNaiveTimestampsRequiresSourceTimeZone()
+    {
+        var csv = "symbol,buyFillId,sellFillId,qty,buyPrice,sellPrice,boughtTimestamp,soldTimestamp\n"
+            + "MNQU6,b-1,s-1,1,100,101,07/28/2026 10:00:00,07/28/2026 10:01:00";
+
+        var result = await ParseAsync(csv, null);
+
+        result.IsFatal.Should().BeFalse();
+        result.Rows.Should().BeEmpty();
+        result.Errors.Should().ContainSingle().Which.ErrorCode.Should().Be("SOURCE_TIME_ZONE_REQUIRED");
+    }
+
+    [Fact]
+    public async Task PerformanceExportRejectsConflictingRepeatedFillIdentity()
+    {
+        var csv = "symbol,buyFillId,sellFillId,qty,buyPrice,sellPrice,boughtTimestamp,soldTimestamp\n"
+            + "MNQU6,b-1,s-1,1,100,101,07/28/2026 10:00:00,07/28/2026 10:01:00\n"
+            + "MNQU6,b-1,s-2,1,102,103,07/28/2026 10:00:00,07/28/2026 10:02:00";
+
+        var result = await ParseAsync(csv);
+
+        result.IsFatal.Should().BeTrue();
+        result.FatalError.Should().Contain("b-1").And.Contain("conflicting");
+    }
+
+    [Fact]
     public async Task HeaderMatchingIsCaseInsensitive()
     {
         var result = await ParseAsync(

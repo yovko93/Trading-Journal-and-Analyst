@@ -37,6 +37,18 @@ The account column is recognized for compatibility but never controls applicatio
 
 If two columns match one semantic field, parsing stops with a conflict error. The importer does not guess which value is authoritative.
 
+## Tradovate Performance export
+
+The importer also recognizes Tradovate's matched-fill Performance export, whose rows contain both sides of a realized match:
+
+```text
+symbol, buyFillId, sellFillId, qty, buyPrice, sellPrice, boughtTimestamp, soldTimestamp
+```
+
+This is not treated as a one-execution-per-row document. A broker fill can occur in several matched rows when one fill is allocated across multiple opposing fills. The parser groups by `buyFillId` and `sellFillId`, verifies that repeated IDs keep the same symbol, side, price, and timestamp, and sums their matched quantities into one immutable execution. Buy and sell timestamps determine chronological position direction, so both long and short trades are reconstructed.
+
+Performance timestamps have no offset in the standard export, so the selected `sourceTimeZoneId` is required. Commission and fee columns are not present in this format and therefore import as zero; the exported `pnl` value is retained in audit JSON but authoritative trade P&L is recalculated from normalized fills. Use an execution export when commission-accurate net P&L is required.
+
 ## Example fixture
 
 The automated test fixture is at `tests/TradingCoach.Application.Tests/Fixtures/Tradovate/standard-executions.csv`:
@@ -47,7 +59,7 @@ NQ,NQU6,Buy,1,20000.25,2026-07-31T09:30:00-04:00,exec-1001,order-501,1.25,0.35
 NQ,NQU6,Sell,1,20005.50,2026-07-31T09:31:00-04:00,exec-1002,order-502,1.25,0.35
 ```
 
-Additional tests cover case differences, punctuation, every alias category, malformed data, DST behavior, optional costs, and mixed valid/invalid rows.
+Additional tests cover case differences, punctuation, every alias category, matched-fill Performance exports, repeated fill aggregation, malformed data, DST behavior, optional costs, and mixed valid/invalid rows.
 
 ## Row normalization
 
