@@ -74,7 +74,7 @@
         <div class="table-wrap">
             <table>
                 <thead>
-                    <tr><th>Week</th><th>Status</th><th>Trades</th><th>Net P&amp;L</th><th>Win rate</th><th>Profit factor</th><th>Expectancy</th><th>Max drawdown</th><th></th></tr>
+                    <tr><th>Week</th><th>Status</th><th>Freshness</th><th>Trades</th><th>Net P&amp;L</th><th>Win rate</th><th>Profit factor</th><th>Expectancy</th><th>Max drawdown</th><th></th></tr>
                 </thead>
                 <tbody>
                     @foreach (var review in ReviewPage.Items)
@@ -82,6 +82,7 @@
                         <tr>
                             <td><strong>@review.WeekStartDate.ToString("MMM d") – @review.WeekEndDate.ToString("MMM d, yyyy")</strong><br /><small>@review.TimeZoneId</small></td>
                             <td><span class="status @StatusClass(review.Status)">@FormatStatus(review.Status)</span></td>
+                            <td>@if (review.IsStale) { <span class="status error">Out of date</span><br /><small>@review.StaleSince?.ToLocalTime().ToString("g")</small> } else { <span class="status success">Current</span> }</td>
                             <td>@review.TradeCount</td>
                             <td class="@ProfitClass(review.NetProfitLoss)">@Money(review.NetProfitLoss, review.Currency)</td>
                             <td>@Percent(review.WinRate)</td>

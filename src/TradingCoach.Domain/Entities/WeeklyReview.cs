@@ -188,6 +188,12 @@ public sealed class WeeklyReview
 
     public string? FailureReason { get; private set; }
 
+    public bool IsStale { get; private set; }
+
+    public DateTimeOffset? StaleSince { get; private set; }
+
+    public string? StaleReason { get; private set; }
+
     public IReadOnlyCollection<WeeklyReviewFinding> Findings => _findings;
 
     public IReadOnlyCollection<WeeklyReviewTradeSnapshot> TradeSnapshots => _tradeSnapshots;
@@ -267,6 +273,21 @@ public sealed class WeeklyReview
         Status = WeeklyReviewStatus.StatisticsCompleted;
         StatisticsCompletedAt = Guard.Utc(completedAt);
         FailureReason = null;
+        IsStale = false;
+        StaleSince = null;
+        StaleReason = null;
+    }
+
+    public void MarkStale(string reason, DateTimeOffset staleSince)
+    {
+        if (Status is not (WeeklyReviewStatus.StatisticsCompleted or WeeklyReviewStatus.AwaitingAiAnalysis or WeeklyReviewStatus.Completed))
+        {
+            return;
+        }
+
+        IsStale = true;
+        StaleSince ??= Guard.Utc(staleSince);
+        StaleReason = Guard.Required(reason, nameof(reason));
     }
 
     public void MarkFailed(string safeFailureReason)

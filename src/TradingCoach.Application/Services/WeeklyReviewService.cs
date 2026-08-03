@@ -298,6 +298,13 @@ internal sealed class WeeklyReviewService(
             }
 
             var journal = WeeklyJournalAggregator.Select(trade.JournalEntries);
+            var journalText = trade.JournalEntries.Where(entry => !entry.IsDeleted)
+                .OrderByDescending(entry => entry.CreatedAt)
+                .Select(entry => entry.Content)
+                .FirstOrDefault();
+            var (notes, notesTruncated) = Truncate(trade.Notes, 2000);
+            var (classificationNotes, classificationNotesTruncated) = Truncate(trade.ClassificationNotes, 2000);
+            var (journalExcerpt, journalExcerptTruncated) = Truncate(journalText, 2000);
             var duration = (decimal)(trade.ClosedAt.Value - trade.OpenedAt).TotalMinutes;
             var rMultiple = trade.RMultiple
                 ?? (trade.PlannedRiskAmount is > 0m
@@ -328,7 +335,18 @@ internal sealed class WeeklyReviewService(
                 Round(duration, 4),
                 journal.PrimaryEmotion,
                 journal.ConfidenceScore,
-                journal.DisciplineScore));
+                journal.DisciplineScore,
+                trade.TradeTags.Where(value => value.Tag is not null)
+                    .Select(value => value.Tag!.Name).OrderBy(value => value, StringComparer.Ordinal).ToArray(),
+                trade.TradeMistakes.Where(value => value.TradingMistake is not null)
+                    .Select(value => $"{value.TradingMistake!.Name}|{value.Severity}|{value.Notes}")
+                    .OrderBy(value => value, StringComparer.Ordinal).ToArray(),
+                notes,
+                notesTruncated,
+                journalExcerpt,
+                journalExcerptTruncated,
+                classificationNotes,
+                classificationNotesTruncated));
         }
 
         return (
@@ -373,7 +391,22 @@ internal sealed class WeeklyReviewService(
             input.PrimaryEmotion,
             input.ConfidenceScore,
             input.DisciplineScore,
-            clock.UtcNow);
+            clock.UtcNow,
+            System.Text.Json.JsonSerializer.Serialize(input.Tags ?? []),
+            System.Text.Json.JsonSerializer.Serialize(input.Mistakes ?? []),
+            input.Notes,
+            input.NotesTruncated,
+            input.JournalExcerpt,
+            input.JournalExcerptTruncated,
+            input.ClassificationNotes,
+            input.ClassificationNotesTruncated);
+
+    private static (string? Text, bool Truncated) Truncate(string? value, int maximumLength)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return (null, false);
+        var clean = value.Trim();
+        return clean.Length <= maximumLength ? (clean, false) : (clean[..maximumLength], true);
+    }
 
     private WeeklyReviewBreakdown CreateBreakdown(Guid reviewId, WeeklyReviewBreakdownData item) =>
         new(
@@ -501,7 +534,10 @@ internal sealed class WeeklyReviewService(
             review.PlanAdherenceRate,
             review.PerformanceScore,
             review.CalculationVersion,
-            review.StatisticsCompletedAt);
+            review.StatisticsCompletedAt,
+            review.IsStale,
+            review.StaleSince,
+            review.StaleReason);
     }
 
     private static WeeklyReviewTradeSnapshotModel Map(WeeklyReviewTradeSnapshot value) =>
@@ -518,7 +554,15 @@ internal sealed class WeeklyReviewService(
             value.NetProfitLoss,
             value.RMultiple,
             value.PrimaryEmotion,
-            value.DurationMinutes);
+            value.DurationMinutes,
+            ParseStringArray(value.TagsJson),
+            ParseStringArray(value.MistakesJson),
+            value.Notes,
+            value.NotesTruncated,
+            value.JournalExcerpt,
+            value.JournalExcerptTruncated,
+            value.ClassificationNotes,
+            value.ClassificationNotesTruncated);
 
     private static WeeklyReviewBreakdownModel Map(WeeklyReviewBreakdown value) =>
         new(
@@ -578,6 +622,13 @@ internal sealed class WeeklyReviewService(
         {
             return ["Stored calculation warnings could not be read."];
         }
+    }
+
+    private static string[] ParseStringArray(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<string[]>(json) ?? []; }
+        catch (JsonException) { return []; }
     }
 
     private Guid GetRequiredUserId() => currentUser.IsAuthenticated

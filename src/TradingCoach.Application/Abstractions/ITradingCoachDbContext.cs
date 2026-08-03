@@ -22,6 +22,38 @@ public interface ITradingCoachDbContext
 
     void AddTradeJournalEntry(TradeJournalEntry journalEntry);
 
+    void AddTradingSetup(TradingSetup setup) => throw new NotSupportedException();
+
+    Task<TradingSetup?> FindTradingSetupAsync(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<TradingSetup>> ListTradingSetupsAsync(Guid userId, bool includeArchived, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    void AddTradingMistake(TradingMistake mistake) => throw new NotSupportedException();
+
+    Task<TradingMistake?> FindTradingMistakeAsync(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<TradingMistake>> ListTradingMistakesAsync(Guid userId, bool includeArchived, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    void AddTag(Tag tag) => throw new NotSupportedException();
+
+    Task<Tag?> FindTagAsync(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<Tag>> ListTagsAsync(Guid userId, bool includeArchived, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    void AddTradeAudit(TradeChangeAudit audit) => throw new NotSupportedException();
+
+    Task<IReadOnlyList<TradeChangeAudit>> ListTradeAuditsAsync(Guid tradeId, Guid userId, int skip, int take, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<WeeklyReview>> ListCalculatedReviewsContainingTradeAsync(Guid tradeId, Guid tradingAccountId, DateTimeOffset closedAt, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     Task<Trade?> FindTradeAsync(
         Guid id,
         Guid userId,
@@ -36,6 +68,14 @@ public interface ITradingCoachDbContext
         int page,
         int pageSize,
         CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<Trade> Items, int TotalCount)> ListTradesFilteredAsync(
+        Guid userId, Guid? tradingAccountId, string? instrument, TradeStatus? status,
+        Guid? tradingSetupId, TradingSession? session, TradeReviewStatus? reviewStatus,
+        bool? followedTradingPlan, Guid? tradingMistakeId, Guid? tagId,
+        DateTimeOffset? openedFrom, DateTimeOffset? openedTo, int page, int pageSize,
+        CancellationToken cancellationToken) =>
+        ListTradesAsync(userId, tradingAccountId, instrument, status, page, pageSize, cancellationToken);
 
     void AddImportBatch(ImportBatch batch);
 

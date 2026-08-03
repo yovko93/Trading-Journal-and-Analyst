@@ -28,6 +28,10 @@ else
     {
         <div class="alert error">@Review.FailureReason</div>
     }
+    @if (Review.Summary.IsStale)
+    {
+        <div class="alert warning"><strong>Review is out of date because one or more source trades changed.</strong><br />@Review.Summary.StaleReason<br />The historical snapshot below has not been replaced. <button class="primary compact" @onclick="RecalculateAsync" disabled="@Recalculating">@(Recalculating ? "Recalculating…" : "Recalculate")</button></div>
+    }
     @foreach (var warning in Review.Warnings)
     {
         <div class="alert warning">@warning</div>
@@ -156,6 +160,7 @@ else
     private WeeklyReviewDetailsResponse? Review { get; set; }
     private string BreakdownSort { get; set; } = "net";
     private string? ErrorMessage { get; set; }
+    private bool Recalculating { get; set; }
     private static readonly WeeklyBreakdownDimension[] DisplayDimensions =
     [WeeklyBreakdownDimension.Setup, WeeklyBreakdownDimension.Instrument, WeeklyBreakdownDimension.Session,
      WeeklyBreakdownDimension.Weekday, WeeklyBreakdownDimension.EntryHour, WeeklyBreakdownDimension.Direction,
@@ -178,6 +183,24 @@ else
         {
             ErrorMessage = exception.Message;
         }
+    }
+
+    private async Task RecalculateAsync()
+    {
+        if (Review is null || AccountId is null) return;
+        Recalculating = true; ErrorMessage = null;
+        try
+        {
+            await ApiClient.GenerateWeeklyReviewAsync(AccountId.Value, new GenerateWeeklyReviewRequest
+            {
+                WeekStartDate = Review.Summary.WeekStartDate,
+                TimeZoneId = Review.Summary.TimeZoneId,
+                ForceRecalculate = true,
+            });
+            Review = await ApiClient.GetWeeklyReviewAsync(AccountId.Value, ReviewId);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { Recalculating = false; }
     }
 
     private IEnumerable<WeeklyReviewBreakdownResponse> SortedBreakdowns(WeeklyBreakdownDimension dimension)

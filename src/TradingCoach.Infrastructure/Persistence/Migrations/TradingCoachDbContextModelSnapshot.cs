@@ -577,6 +577,16 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -589,12 +599,21 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("normalized_name");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_tags");
+
+                    b.HasIndex("UserId", "IsArchived")
+                        .HasDatabaseName("ix_tags_user_id_is_archived");
 
                     b.HasIndex("UserId", "NormalizedName")
                         .IsUnique()
@@ -609,6 +628,15 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("ClassificationNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("classification_notes");
+
+                    b.Property<DateTimeOffset?>("ClassificationUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("classification_updated_at");
 
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
@@ -643,6 +671,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("followed_trading_plan");
 
+                    b.Property<DateTimeOffset?>("FrozenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("frozen_at");
+
                     b.Property<decimal?>("GrossProfitLoss")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -664,6 +696,13 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("instrument");
+
+                    b.Property<Guid>("MetadataVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("metadata_version")
+                        .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<decimal?>("NetProfitLoss")
                         .HasPrecision(18, 2)
@@ -694,6 +733,22 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(10,4)")
                         .HasColumnName("r_multiple");
 
+                    b.Property<string>("ReviewStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Unreviewed")
+                        .HasColumnName("review_status");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
                     b.Property<string>("Session")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -715,12 +770,25 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("trading_account_id");
 
+                    b.Property<Guid?>("TradingSetupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_setup_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id")
                         .HasName("pk_trades");
+
+                    b.HasIndex("ClassificationUpdatedAt")
+                        .HasDatabaseName("ix_trades_classification_updated_at");
+
+                    b.HasIndex("ReviewedByUserId")
+                        .HasDatabaseName("ix_trades_reviewed_by_user_id");
+
+                    b.HasIndex("TradingSetupId")
+                        .HasDatabaseName("ix_trades_trading_setup_id");
 
                     b.HasIndex("Instrument", "OpenedAt")
                         .HasDatabaseName("ix_trades_instrument_opened_at");
@@ -732,6 +800,9 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.HasIndex("TradingAccountId", "OpenedAt")
                         .HasDatabaseName("ix_trades_trading_account_id_opened_at");
 
+                    b.HasIndex("TradingAccountId", "ReviewStatus")
+                        .HasDatabaseName("ix_trades_trading_account_id_review_status");
+
                     b.HasIndex("TradingAccountId", "ContractSymbol", "OpenedAt")
                         .HasDatabaseName("ix_trades_trading_account_id_contract_symbol_opened_at");
 
@@ -739,6 +810,68 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_trades_trading_account_id_status_closed_at");
 
                     b.ToTable("trades", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradeChangeAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChangeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("change_type");
+
+                    b.Property<string>("ChangedFieldsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changed_fields_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("NewValuesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("new_values_json");
+
+                    b.Property<string>("PreviousValuesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("previous_values_json");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<Guid>("TradingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_account_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_change_audits");
+
+                    b.HasIndex("TradeId", "CreatedAt")
+                        .HasDatabaseName("ix_trade_change_audits_trade_id_created_at");
+
+                    b.HasIndex("TradingAccountId", "CreatedAt")
+                        .HasDatabaseName("ix_trade_change_audits_trading_account_id_created_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_trade_change_audits_user_id_created_at");
+
+                    b.ToTable("trade_change_audits", (string)null);
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradeExecution", b =>
@@ -846,6 +979,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<int?>("DisciplineScore")
                         .HasColumnType("integer")
                         .HasColumnName("discipline_score");
@@ -862,6 +999,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(24)")
                         .HasColumnName("entry_type");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
                     b.Property<Guid>("TradeId")
                         .HasColumnType("uuid")
                         .HasColumnName("trade_id");
@@ -876,12 +1017,53 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.HasIndex("TradeId", "CreatedAt")
                         .HasDatabaseName("ix_trade_journal_entries_trade_id_created_at");
 
+                    b.HasIndex("TradeId", "IsDeleted")
+                        .HasDatabaseName("ix_trade_journal_entries_trade_id_is_deleted");
+
                     b.ToTable("trade_journal_entries", null, t =>
                         {
                             t.HasCheckConstraint("ck_trade_journal_entries_confidence_score", "confidence_score IS NULL OR confidence_score BETWEEN 1 AND 10");
 
                             t.HasCheckConstraint("ck_trade_journal_entries_discipline_score", "discipline_score IS NULL OR discipline_score BETWEEN 1 AND 10");
                         });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradeMistake", b =>
+                {
+                    b.Property<Guid>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<Guid>("TradingMistakeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_mistake_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("severity");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TradeId", "TradingMistakeId")
+                        .HasName("pk_trade_mistakes");
+
+                    b.HasIndex("TradingMistakeId")
+                        .HasDatabaseName("ix_trade_mistakes_trading_mistake_id");
+
+                    b.ToTable("trade_mistakes", (string)null);
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradeScreenshot", b =>
@@ -1036,6 +1218,155 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.ToTable("trading_accounts", (string)null);
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingMistake", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DefaultSeverity")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("default_severity");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trading_mistakes");
+
+                    b.HasIndex("UserId", "Category")
+                        .HasDatabaseName("ix_trading_mistakes_user_id_category");
+
+                    b.HasIndex("UserId", "IsArchived")
+                        .HasDatabaseName("ix_trading_mistakes_user_id_is_archived");
+
+                    b.HasIndex("UserId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trading_mistakes_user_id_normalized_name");
+
+                    b.ToTable("trading_mistakes", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingSetup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ConfirmationRules")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("confirmation_rules");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("EntryModel")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("entry_model");
+
+                    b.Property<string>("InvalidationRules")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("invalidation_rules");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<string>("TargetingRules")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("targeting_rules");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trading_setups");
+
+                    b.HasIndex("UserId", "IsArchived")
+                        .HasDatabaseName("ix_trading_setups_user_id_is_archived");
+
+                    b.HasIndex("UserId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trading_setups_user_id_normalized_name");
+
+                    b.ToTable("trading_setups", (string)null);
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1116,6 +1447,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("input_hash");
+
+                    b.Property<bool>("IsStale")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_stale");
 
                     b.Property<decimal?>("LargestLoser")
                         .HasPrecision(18, 2)
@@ -1210,6 +1545,15 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("risk_recommendation");
 
+                    b.Property<string>("StaleReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("stale_reason");
+
+                    b.Property<DateTimeOffset?>("StaleSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stale_since");
+
                     b.Property<DateTimeOffset?>("StatisticsCompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("statistics_completed_at");
@@ -1280,6 +1624,9 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_weekly_reviews_status");
+
+                    b.HasIndex("TradingAccountId", "IsStale")
+                        .HasDatabaseName("ix_weekly_reviews_trading_account_id_is_stale");
 
                     b.HasIndex("TradingAccountId", "PeriodStartUtc", "PeriodEndUtc")
                         .HasDatabaseName("ix_weekly_reviews_trading_account_id_period_start_utc_period_e");
@@ -1570,6 +1917,15 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("average_exit_price");
 
+                    b.Property<string>("ClassificationNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("classification_notes");
+
+                    b.Property<bool>("ClassificationNotesTruncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("classification_notes_truncated");
+
                     b.Property<DateTimeOffset>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -1643,10 +1999,32 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("instrument");
 
+                    b.Property<string>("JournalExcerpt")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("journal_excerpt");
+
+                    b.Property<bool>("JournalExcerptTruncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("journal_excerpt_truncated");
+
+                    b.Property<string>("MistakesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("mistakes_json");
+
                     b.Property<decimal>("NetProfitLoss")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("net_profit_loss");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<bool>("NotesTruncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notes_truncated");
 
                     b.Property<DateTimeOffset>("OpenedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1677,6 +2055,10 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("setup_name");
+
+                    b.Property<string>("TagsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("tags_json");
 
                     b.Property<Guid>("TradeId")
                         .HasColumnType("uuid")
@@ -1931,6 +2313,12 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.Trade", b =>
                 {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trades_identity_users_reviewed_by_user_id");
+
                     b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
                         .WithMany("Trades")
                         .HasForeignKey("TradingAccountId")
@@ -1938,7 +2326,34 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_trades_trading_accounts_trading_account_id");
 
+                    b.HasOne("TradingCoach.Domain.Entities.TradingSetup", "TradingSetup")
+                        .WithMany("Trades")
+                        .HasForeignKey("TradingSetupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trades_trading_setups_trading_setup_id");
+
                     b.Navigation("TradingAccount");
+
+                    b.Navigation("TradingSetup");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradeChangeAudit", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
+                        .WithMany("ChangeAudits")
+                        .HasForeignKey("TradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_change_audits_trades_trade_id");
+
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_change_audits_identity_users_user_id");
+
+                    b.Navigation("Trade");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradeExecution", b =>
@@ -1973,6 +2388,27 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trade");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradeMistake", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
+                        .WithMany("TradeMistakes")
+                        .HasForeignKey("TradeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_mistakes_trades_trade_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.TradingMistake", "TradingMistake")
+                        .WithMany("TradeMistakes")
+                        .HasForeignKey("TradingMistakeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_mistakes_trading_mistakes_trading_mistake_id");
+
+                    b.Navigation("Trade");
+
+                    b.Navigation("TradingMistake");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradeScreenshot", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
@@ -1990,7 +2426,7 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.HasOne("TradingCoach.Domain.Entities.Tag", "Tag")
                         .WithMany("TradeTags")
                         .HasForeignKey("TagId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_trade_tags_tags_tag_id");
 
@@ -2014,6 +2450,26 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_trading_accounts_identity_users_user_id");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingMistake", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trading_mistakes_identity_users_user_id");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingSetup", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trading_setups_identity_users_user_id");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
@@ -2097,7 +2553,7 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewTradeSnapshot", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.Trade", "Trade")
-                        .WithMany()
+                        .WithMany("WeeklyReviewSnapshots")
                         .HasForeignKey("TradeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
@@ -2134,13 +2590,19 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.Trade", b =>
                 {
+                    b.Navigation("ChangeAudits");
+
                     b.Navigation("Executions");
 
                     b.Navigation("JournalEntries");
 
                     b.Navigation("Screenshots");
 
+                    b.Navigation("TradeMistakes");
+
                     b.Navigation("TradeTags");
+
+                    b.Navigation("WeeklyReviewSnapshots");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.TradingAccount", b =>
@@ -2152,6 +2614,16 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trades");
 
                     b.Navigation("WeeklyReviews");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingMistake", b =>
+                {
+                    b.Navigation("TradeMistakes");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.TradingSetup", b =>
+                {
+                    b.Navigation("Trades");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>

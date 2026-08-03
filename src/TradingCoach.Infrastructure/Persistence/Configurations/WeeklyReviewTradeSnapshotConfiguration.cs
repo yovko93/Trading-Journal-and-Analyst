@@ -29,12 +29,17 @@ internal sealed class WeeklyReviewTradeSnapshotConfiguration
         builder.Property(snapshot => snapshot.RMultiple).HasPrecision(12, 6);
         builder.Property(snapshot => snapshot.DurationMinutes).HasPrecision(18, 4);
         builder.Property(snapshot => snapshot.PrimaryEmotion).HasConversion<string>().HasMaxLength(24);
+        builder.Property(snapshot => snapshot.TagsJson).HasColumnType("jsonb");
+        builder.Property(snapshot => snapshot.MistakesJson).HasColumnType("jsonb");
+        builder.Property(snapshot => snapshot.Notes).HasMaxLength(2000);
+        builder.Property(snapshot => snapshot.JournalExcerpt).HasMaxLength(2000);
+        builder.Property(snapshot => snapshot.ClassificationNotes).HasMaxLength(2000);
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.ClosedAt });
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.Instrument });
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.SetupName });
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.TradeId }).IsUnique();
         builder.HasOne(snapshot => snapshot.Trade)
-            .WithMany()
+            .WithMany(trade => trade.WeeklyReviewSnapshots)
             .HasForeignKey(snapshot => snapshot.TradeId)
             .OnDelete(DeleteBehavior.Restrict);
     }

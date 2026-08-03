@@ -28,6 +28,30 @@ public enum TradeStatus
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
+public enum TradeReviewStatus { Unreviewed, InReview, Reviewed, Frozen }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum MistakeCategory
+{
+    Entry, Exit, RiskManagement, PositionSizing, Timing, PlanViolation, Fomo, RevengeTrading,
+    Overtrading, MovingStop, EarlyExit, LateEntry, MissedConfirmation, TechnicalExecution, Psychology, Other,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum MistakeSeverity { Low, Medium, High, Critical }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum TradeChangeType
+{
+    ClassificationUpdated, SetupChanged, TagsChanged, MistakesChanged, JournalEntryAdded,
+    JournalEntryUpdated, JournalEntryDeleted, ReviewStatusChanged, TradeFrozen, TradeUnfrozen,
+    LogicalMetadataCorrected,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum BulkClassificationOperation { AssignSetup, AssignSession, AssignBias, AssignFollowedPlan, AttachTag, SetReviewStatus }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TradingSession
 {
     Unknown,

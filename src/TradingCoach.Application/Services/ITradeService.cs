@@ -19,4 +19,10 @@ public interface ITradeService
         Guid tradeId,
         AddTradeJournalEntryCommand command,
         CancellationToken cancellationToken);
+
+    Task<TradeJournalEntryModel> UpdateJournalEntryAsync(Guid tradeId, Guid journalEntryId,
+        UpdateJournalEntryCommand command, CancellationToken cancellationToken);
+
+    Task DeleteJournalEntryAsync(Guid tradeId, Guid journalEntryId, string expectedConcurrencyToken,
+        CancellationToken cancellationToken);
 }

@@ -25,6 +25,14 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public DbSet<TradeTag> TradeTags => Set<TradeTag>();
 
+    public DbSet<TradingSetup> TradingSetups => Set<TradingSetup>();
+
+    public DbSet<TradingMistake> TradingMistakes => Set<TradingMistake>();
+
+    public DbSet<TradeMistake> TradeMistakes => Set<TradeMistake>();
+
+    public DbSet<TradeChangeAudit> TradeChangeAudits => Set<TradeChangeAudit>();
+
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
 
     public DbSet<ImportedExecution> ImportedExecutions => Set<ImportedExecution>();
@@ -73,6 +81,67 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
     public void AddTradeJournalEntry(TradeJournalEntry journalEntry) =>
         TradeJournalEntries.Add(journalEntry);
 
+    public void AddTradingSetup(TradingSetup setup) => TradingSetups.Add(setup);
+
+    public Task<TradingSetup?> FindTradingSetupAsync(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        TradingSetups.Include(value => value.Trades)
+            .SingleOrDefaultAsync(value => value.Id == id && value.UserId == userId, cancellationToken);
+
+    public async Task<IReadOnlyList<TradingSetup>> ListTradingSetupsAsync(Guid userId, bool includeArchived, CancellationToken cancellationToken)
+    {
+        var query = TradingSetups.Include(value => value.Trades).Where(value => value.UserId == userId);
+        if (!includeArchived) query = query.Where(value => !value.IsArchived && value.IsActive);
+        return await query.OrderBy(value => value.Name).ToListAsync(cancellationToken);
+    }
+
+    public void AddTradingMistake(TradingMistake mistake) => TradingMistakes.Add(mistake);
+
+    public Task<TradingMistake?> FindTradingMistakeAsync(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        TradingMistakes.Include(value => value.TradeMistakes)
+            .SingleOrDefaultAsync(value => value.Id == id && value.UserId == userId, cancellationToken);
+
+    public async Task<IReadOnlyList<TradingMistake>> ListTradingMistakesAsync(Guid userId, bool includeArchived, CancellationToken cancellationToken)
+    {
+        var query = TradingMistakes.Include(value => value.TradeMistakes).Where(value => value.UserId == userId);
+        if (!includeArchived) query = query.Where(value => !value.IsArchived && value.IsActive);
+        return await query.OrderBy(value => value.Name).ToListAsync(cancellationToken);
+    }
+
+    public void AddTag(Tag tag) => Tags.Add(tag);
+
+    public Task<Tag?> FindTagAsync(Guid id, Guid userId, CancellationToken cancellationToken) =>
+        Tags.Include(value => value.TradeTags)
+            .SingleOrDefaultAsync(value => value.Id == id && value.UserId == userId, cancellationToken);
+
+    public async Task<IReadOnlyList<Tag>> ListTagsAsync(Guid userId, bool includeArchived, CancellationToken cancellationToken)
+    {
+        var query = Tags.Include(value => value.TradeTags).Where(value => value.UserId == userId);
+        if (!includeArchived) query = query.Where(value => !value.IsArchived && value.IsActive);
+        return await query.OrderBy(value => value.Name).ToListAsync(cancellationToken);
+    }
+
+    public void AddTradeAudit(TradeChangeAudit audit) => TradeChangeAudits.Add(audit);
+
+    public async Task<IReadOnlyList<TradeChangeAudit>> ListTradeAuditsAsync(
+        Guid tradeId, Guid userId, int skip, int take, CancellationToken cancellationToken) =>
+        await TradeChangeAudits.AsNoTracking()
+            .Where(value => value.TradeId == tradeId && value.UserId == userId)
+            .OrderByDescending(value => value.CreatedAt).ThenByDescending(value => value.Id)
+            .Skip(skip).Take(take).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<WeeklyReview>> ListCalculatedReviewsContainingTradeAsync(
+        Guid tradeId, Guid tradingAccountId, DateTimeOffset closedAt, CancellationToken cancellationToken) =>
+        await WeeklyReviews
+            .Where(value => value.TradingAccountId == tradingAccountId
+                && value.PeriodStartUtc <= closedAt
+                && value.PeriodEndUtc > closedAt
+                && value.TradeSnapshots.Any(snapshot => snapshot.TradeId == tradeId)
+                && (value.Status == WeeklyReviewStatus.StatisticsCompleted
+                    || value.Status == WeeklyReviewStatus.AwaitingAiAnalysis
+                    || value.Status == WeeklyReviewStatus.Completed))
+            .OrderBy(value => value.PeriodStartUtc).ThenBy(value => value.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<Trade?> FindTradeAsync(
         Guid id,
         Guid userId,
@@ -88,6 +157,11 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
                 .Include(trade => trade.Screenshots)
                 .Include(trade => trade.TradeTags)
                     .ThenInclude(tradeTag => tradeTag.Tag)
+                .Include(trade => trade.TradeMistakes)
+                    .ThenInclude(tradeMistake => tradeMistake.TradingMistake)
+                .Include(trade => trade.TradingSetup)
+                .Include(trade => trade.WeeklyReviewSnapshots)
+                    .ThenInclude(snapshot => snapshot.WeeklyReview)
                 .AsSplitQuery();
         }
 
@@ -104,12 +178,25 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
         int page,
         int pageSize,
         CancellationToken cancellationToken)
+        => await ListTradesFilteredAsync(userId, tradingAccountId, instrument, status, null, null,
+            null, null, null, null, null, null, page, pageSize, cancellationToken);
+
+    public async Task<(IReadOnlyList<Trade> Items, int TotalCount)> ListTradesFilteredAsync(
+        Guid userId, Guid? tradingAccountId, string? instrument, TradeStatus? status,
+        Guid? tradingSetupId, TradingSession? session, TradeReviewStatus? reviewStatus,
+        bool? followedTradingPlan, Guid? tradingMistakeId, Guid? tagId,
+        DateTimeOffset? openedFrom, DateTimeOffset? openedTo, int page, int pageSize,
+        CancellationToken cancellationToken)
     {
         var query = Trades
             .AsNoTracking()
             .Where(trade => trade.TradingAccount!.UserId == userId)
             .Include(trade => trade.Executions)
             .Include(trade => trade.JournalEntries)
+            .Include(trade => trade.TradeTags).ThenInclude(value => value.Tag)
+            .Include(trade => trade.TradeMistakes).ThenInclude(value => value.TradingMistake)
+            .Include(trade => trade.TradingSetup)
+            .Include(trade => trade.WeeklyReviewSnapshots).ThenInclude(value => value.WeeklyReview)
             .AsSplitQuery();
 
         if (tradingAccountId is not null)
@@ -127,6 +214,15 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
         {
             query = query.Where(trade => trade.Status == status);
         }
+
+        if (tradingSetupId is not null) query = query.Where(trade => trade.TradingSetupId == tradingSetupId);
+        if (session is not null) query = query.Where(trade => trade.Session == session);
+        if (reviewStatus is not null) query = query.Where(trade => trade.ReviewStatus == reviewStatus);
+        if (followedTradingPlan is not null) query = query.Where(trade => trade.FollowedTradingPlan == followedTradingPlan);
+        if (tradingMistakeId is not null) query = query.Where(trade => trade.TradeMistakes.Any(value => value.TradingMistakeId == tradingMistakeId));
+        if (tagId is not null) query = query.Where(trade => trade.TradeTags.Any(value => value.TagId == tagId));
+        if (openedFrom is not null) query = query.Where(trade => trade.OpenedAt >= openedFrom);
+        if (openedTo is not null) query = query.Where(trade => trade.OpenedAt < openedTo);
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
@@ -377,6 +473,8 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
                 && trade.ClosedAt < periodEndUtc)
             .Include(trade => trade.Executions)
             .Include(trade => trade.JournalEntries)
+            .Include(trade => trade.TradeTags).ThenInclude(value => value.Tag)
+            .Include(trade => trade.TradeMistakes).ThenInclude(value => value.TradingMistake)
             .AsSplitQuery()
             .OrderBy(trade => trade.ClosedAt)
             .ThenBy(trade => trade.OpenedAt)
@@ -448,6 +546,26 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             .HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(tag => tag.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<TradingSetup>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(setup => setup.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<TradingMistake>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(mistake => mistake.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<TradeChangeAudit>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(audit => audit.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Trade>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(trade => trade.ReviewedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

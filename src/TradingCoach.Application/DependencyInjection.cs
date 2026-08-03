@@ -14,6 +14,11 @@ public static class DependencyInjection
         services.AddScoped<IExecutionGroupingService, ExecutionGroupingService>();
         services.AddScoped<IWeeklyReviewService, WeeklyReviewService>();
         services.AddScoped<IWeeklyReviewAiInputBuilder, WeeklyReviewAiInputBuilder>();
+        services.AddScoped<ITradeClassificationService, TradeClassificationService>();
+        services.AddScoped<ITradeCorrectionService, TradeCorrectionService>();
+        services.AddScoped<IWeeklyReviewStalenessService, WeeklyReviewStalenessService>();
+        services.AddScoped<ITradeAuditService, TradeAuditService>();
+        services.AddScoped<ITradeTaxonomyService, TradeTaxonomyService>();
         services.AddSingleton<TradeStatisticsCalculator>();
         services.AddSingleton<IWeeklyEquityCurveCalculator, WeeklyEquityCurveCalculator>();
         services.AddSingleton<IWeeklyStatisticsCalculator, WeeklyStatisticsCalculator>();

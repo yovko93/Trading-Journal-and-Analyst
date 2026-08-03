@@ -1,0 +1,29 @@
+@page "/settings/trading-mistakes"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Trading Mistakes | TradingCoach</PageTitle>
+<div class="page-heading"><div><h1>Trading mistakes</h1><p class="muted">Reusable behavioral classifications with a default severity.</p></div></div>
+@if (Error is not null) { <div class="alert error">@Error</div> }
+@if (Message is not null) { <div class="alert success">@Message</div> }
+<section class="panel"><h2>@(EditingId is null ? "Create mistake" : "Edit mistake")</h2>
+    <div class="form-grid"><label>Name<input @bind="Name" maxlength="120" /></label><label>Description<input @bind="Description" maxlength="1000" /></label>
+    <label>Category<select @bind="Category">@foreach (var value in Enum.GetValues<MistakeCategory>()) { <option value="@value">@value</option> }</select></label>
+    <label>Default severity<select @bind="Severity">@foreach (var value in Enum.GetValues<MistakeSeverity>()) { <option value="@value">@value</option> }</select></label></div>
+    <div class="button-row"><button class="primary" @onclick="SaveAsync" disabled="@Saving">Save mistake</button>@if (EditingId is not null) { <button class="secondary" @onclick="Clear">Cancel</button> }</div>
+</section>
+<section class="panel"><div class="panel-title-row"><h2>Definitions</h2><label class="inline-check"><input type="checkbox" @bind="IncludeArchived" @bind:after="LoadAsync" /> Show archived</label></div>
+    @if (Loading) { <p class="muted">Loading mistakes…</p> } else if (Items.Count == 0) { <div class="empty-state">No mistake definitions yet.</div> } else {
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Category</th><th>Severity</th><th>Usage</th><th>Status</th><th></th></tr></thead><tbody>@foreach (var item in Items) { <tr><td><strong>@item.Name</strong><br /><small>@item.Description</small></td><td>@item.Category</td><td>@item.DefaultSeverity</td><td>@item.UsageCount</td><td>@(item.IsArchived ? "Archived" : "Active")</td><td><button class="secondary compact" @onclick="() => Edit(item)">Edit</button> <button class="secondary compact" @onclick="() => ToggleAsync(item)">@(item.IsArchived ? "Reactivate" : "Archive")</button></td></tr> }</tbody></table></div> }
+</section>
+@code {
+    private List<TradingMistakeResponse> Items = []; private Guid? EditingId; private string Name = ""; private string? Description;
+    private MistakeCategory Category = MistakeCategory.Other; private MistakeSeverity Severity = MistakeSeverity.Medium;
+    private bool IncludeArchived; private bool Loading; private bool Saving; private string? Error; private string? Message;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync() { Loading = true; Error = null; try { Items = (await ApiClient.GetTradingMistakesAsync(IncludeArchived)).ToList(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } finally { Loading = false; } }
+    private async Task SaveAsync() { Saving = true; Error = Message = null; try { var request = new SaveTradingMistakeRequest { Name = Name, Description = Description, Category = Category, DefaultSeverity = Severity }; if (EditingId is null) await ApiClient.CreateTradingMistakeAsync(request); else await ApiClient.UpdateTradingMistakeAsync(EditingId.Value, request); Message = "Mistake saved."; Clear(); await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } finally { Saving = false; } }
+    private void Edit(TradingMistakeResponse item) { EditingId = item.Id; Name = item.Name; Description = item.Description; Category = item.Category; Severity = item.DefaultSeverity; }
+    private async Task ToggleAsync(TradingMistakeResponse item) { try { await ApiClient.SetTradingMistakeArchivedAsync(item.Id, !item.IsArchived); await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private void Clear() { EditingId = null; Name = ""; Description = null; Category = MistakeCategory.Other; Severity = MistakeSeverity.Medium; }
+}

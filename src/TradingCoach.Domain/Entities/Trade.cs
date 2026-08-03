@@ -10,6 +10,9 @@ public sealed class Trade
     private readonly List<TradeJournalEntry> _journalEntries = [];
     private readonly List<TradeScreenshot> _screenshots = [];
     private readonly List<TradeTag> _tradeTags = [];
+    private readonly List<TradeMistake> _tradeMistakes = [];
+    private readonly List<TradeChangeAudit> _changeAudits = [];
+    private readonly List<WeeklyReviewTradeSnapshot> _weeklyReviewSnapshots = [];
 
     private Trade()
     {
@@ -37,6 +40,7 @@ public sealed class Trade
         ContractSymbol = Guard.Optional(contractSymbol)?.ToUpperInvariant();
         Direction = Guard.Defined(direction, nameof(direction));
         Status = TradeStatus.Open;
+        ReviewStatus = TradeReviewStatus.Unreviewed;
         OpenedAt = Guard.Utc(openedAt);
         InitialStopPrice = initialStopPrice;
         PlannedTargetPrice = plannedTargetPrice;
@@ -48,6 +52,7 @@ public sealed class Trade
         Notes = Guard.Optional(notes);
         CreatedAt = Guard.Utc(createdAt);
         UpdatedAt = CreatedAt;
+        MetadataVersion = Guid.NewGuid();
     }
 
     public Guid Id { get; private set; }
@@ -63,6 +68,18 @@ public sealed class Trade
     public TradeDirection Direction { get; private set; }
 
     public TradeStatus Status { get; private set; }
+
+    public TradeReviewStatus ReviewStatus { get; private set; }
+
+    public DateTimeOffset? ReviewedAt { get; private set; }
+
+    public DateTimeOffset? FrozenAt { get; private set; }
+
+    public Guid? ReviewedByUserId { get; private set; }
+
+    public DateTimeOffset? ClassificationUpdatedAt { get; private set; }
+
+    public Guid MetadataVersion { get; private set; }
 
     public DateTimeOffset OpenedAt { get; private set; }
 
@@ -92,7 +109,13 @@ public sealed class Trade
 
     public string? SetupName { get; private set; }
 
+    public Guid? TradingSetupId { get; private set; }
+
+    public TradingSetup? TradingSetup { get; private set; }
+
     public string? Notes { get; private set; }
+
+    public string? ClassificationNotes { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -105,6 +128,171 @@ public sealed class Trade
     public IReadOnlyCollection<TradeScreenshot> Screenshots => _screenshots;
 
     public IReadOnlyCollection<TradeTag> TradeTags => _tradeTags;
+
+    public IReadOnlyCollection<TradeMistake> TradeMistakes => _tradeMistakes;
+
+    public IReadOnlyCollection<TradeChangeAudit> ChangeAudits => _changeAudits;
+
+    public IReadOnlyCollection<WeeklyReviewTradeSnapshot> WeeklyReviewSnapshots => _weeklyReviewSnapshots;
+
+    public bool ApplyClassification(
+        Guid? tradingSetupId,
+        string? setupName,
+        TradingSession session,
+        MarketBias higherTimeframeBias,
+        bool followedTradingPlan,
+        decimal? plannedRiskAmount,
+        decimal? initialStopPrice,
+        decimal? plannedTargetPrice,
+        string? notes,
+        string? classificationNotes,
+        TradeReviewStatus reviewStatus,
+        Guid userId,
+        DateTimeOffset updatedAt)
+    {
+        EnsureNotFrozen();
+        session = Guard.Defined(session, nameof(session));
+        higherTimeframeBias = Guard.Defined(higherTimeframeBias, nameof(higherTimeframeBias));
+        reviewStatus = Guard.Defined(reviewStatus, nameof(reviewStatus));
+        ValidateOrdinaryTransition(ReviewStatus, reviewStatus);
+        if (reviewStatus == TradeReviewStatus.Frozen)
+        {
+            throw new DomainValidationException("Use the explicit freeze operation to freeze a trade.");
+        }
+
+        if (plannedRiskAmount is < 0)
+        {
+            throw new DomainValidationException("Planned risk amount cannot be negative.");
+        }
+
+        if (initialStopPrice is <= 0)
+        {
+            throw new DomainValidationException("Initial stop price must be positive.");
+        }
+
+        if (plannedTargetPrice is <= 0)
+        {
+            throw new DomainValidationException("Planned target price must be positive.");
+        }
+
+        var cleanSetupName = Guard.Optional(setupName);
+        var cleanNotes = Guard.Optional(notes);
+        var cleanClassificationNotes = Guard.Optional(classificationNotes);
+        var changed = TradingSetupId != tradingSetupId
+            || SetupName != cleanSetupName
+            || Session != session
+            || HigherTimeframeBias != higherTimeframeBias
+            || FollowedTradingPlan != followedTradingPlan
+            || PlannedRiskAmount != plannedRiskAmount
+            || InitialStopPrice != initialStopPrice
+            || PlannedTargetPrice != plannedTargetPrice
+            || Notes != cleanNotes
+            || ClassificationNotes != cleanClassificationNotes
+            || ReviewStatus != reviewStatus;
+        if (!changed)
+        {
+            return false;
+        }
+
+        TradingSetupId = tradingSetupId;
+        SetupName = cleanSetupName;
+        Session = session;
+        HigherTimeframeBias = higherTimeframeBias;
+        FollowedTradingPlan = followedTradingPlan;
+        PlannedRiskAmount = plannedRiskAmount;
+        InitialStopPrice = initialStopPrice;
+        PlannedTargetPrice = plannedTargetPrice;
+        Notes = cleanNotes;
+        ClassificationNotes = cleanClassificationNotes;
+        SetReviewStatus(reviewStatus, userId, updatedAt);
+        TouchClassification(updatedAt);
+        return true;
+    }
+
+    public void Freeze(Guid userId, DateTimeOffset frozenAt)
+    {
+        Guard.NotEmpty(userId, nameof(userId));
+        if (ReviewStatus != TradeReviewStatus.Reviewed)
+        {
+            throw new DomainValidationException("Only a reviewed trade can be frozen.");
+        }
+
+        var utc = Guard.Utc(frozenAt);
+        ReviewStatus = TradeReviewStatus.Frozen;
+        FrozenAt = utc;
+        TouchClassification(utc);
+    }
+
+    public void Unfreeze(string reason, Guid userId, DateTimeOffset unfrozenAt)
+    {
+        var cleanReason = Guard.Required(reason, nameof(reason));
+        if (cleanReason.Length is < 10 or > 500)
+        {
+            throw new DomainValidationException("Unfreeze reason must be between 10 and 500 characters.");
+        }
+
+        Guard.NotEmpty(userId, nameof(userId));
+        if (ReviewStatus != TradeReviewStatus.Frozen)
+        {
+            throw new DomainValidationException("Only a frozen trade can be unfrozen.");
+        }
+
+        var utc = Guard.Utc(unfrozenAt);
+        ReviewStatus = TradeReviewStatus.Reviewed;
+        ReviewedAt = utc;
+        ReviewedByUserId = userId;
+        FrozenAt = null;
+        TouchClassification(utc);
+    }
+
+    public bool CorrectLogicalMetadata(string instrument, string? contractSymbol, DateTimeOffset correctedAt)
+    {
+        EnsureNotFrozen();
+        var cleanInstrument = Guard.Required(instrument, nameof(instrument)).ToUpperInvariant();
+        var cleanContract = Guard.Optional(contractSymbol)?.ToUpperInvariant();
+        if (Instrument == cleanInstrument && ContractSymbol == cleanContract)
+        {
+            return false;
+        }
+
+        Instrument = cleanInstrument;
+        ContractSymbol = cleanContract;
+        TouchClassification(correctedAt);
+        return true;
+    }
+
+    public void AddTag(TradeTag tradeTag)
+    {
+        ArgumentNullException.ThrowIfNull(tradeTag);
+        if (tradeTag.TradeId != Id || _tradeTags.Any(value => value.TagId == tradeTag.TagId))
+        {
+            throw new DomainValidationException("Tag is invalid or already assigned to this trade.");
+        }
+
+        _tradeTags.Add(tradeTag);
+    }
+
+    public void RemoveTag(Guid tagId) => _tradeTags.RemoveAll(value => value.TagId == tagId);
+
+    public void AddMistake(TradeMistake tradeMistake)
+    {
+        ArgumentNullException.ThrowIfNull(tradeMistake);
+        if (tradeMistake.TradeId != Id || _tradeMistakes.Any(value => value.TradingMistakeId == tradeMistake.TradingMistakeId))
+        {
+            throw new DomainValidationException("Mistake is invalid or already assigned to this trade.");
+        }
+
+        _tradeMistakes.Add(tradeMistake);
+    }
+
+    public void RemoveMistake(Guid mistakeId) =>
+        _tradeMistakes.RemoveAll(value => value.TradingMistakeId == mistakeId);
+
+    public void TouchUserMetadata(DateTimeOffset updatedAt)
+    {
+        EnsureNotFrozen();
+        TouchClassification(updatedAt);
+    }
 
     public void ChangeDirection(TradeDirection direction, DateTimeOffset updatedAt)
     {
@@ -179,5 +367,62 @@ public sealed class Trade
         Commission = Guard.NonNegative(commission, nameof(commission));
         Fees = Guard.NonNegative(fees, nameof(fees));
         UpdatedAt = Guard.Utc(updatedAt);
+    }
+
+    private void EnsureNotFrozen()
+    {
+        if (ReviewStatus == TradeReviewStatus.Frozen)
+        {
+            throw new DomainValidationException("Frozen trades must be explicitly unfrozen before editing.");
+        }
+    }
+
+    private void TouchClassification(DateTimeOffset updatedAt)
+    {
+        var utc = Guard.Utc(updatedAt);
+        ClassificationUpdatedAt = utc;
+        UpdatedAt = utc;
+        MetadataVersion = Guid.NewGuid();
+    }
+
+    private void SetReviewStatus(TradeReviewStatus status, Guid userId, DateTimeOffset updatedAt)
+    {
+        if (ReviewStatus == status)
+        {
+            return;
+        }
+
+        ReviewStatus = status;
+        if (status == TradeReviewStatus.Reviewed)
+        {
+            ReviewedAt = Guard.Utc(updatedAt);
+            ReviewedByUserId = Guard.NotEmpty(userId, nameof(userId));
+        }
+        else
+        {
+            ReviewedAt = null;
+            ReviewedByUserId = null;
+        }
+    }
+
+    private static void ValidateOrdinaryTransition(TradeReviewStatus current, TradeReviewStatus target)
+    {
+        if (current == target)
+        {
+            return;
+        }
+
+        var valid = (current, target) switch
+        {
+            (TradeReviewStatus.Unreviewed, TradeReviewStatus.InReview) => true,
+            (TradeReviewStatus.Unreviewed, TradeReviewStatus.Reviewed) => true,
+            (TradeReviewStatus.InReview, TradeReviewStatus.Reviewed) => true,
+            (TradeReviewStatus.Reviewed, TradeReviewStatus.InReview) => true,
+            _ => false,
+        };
+        if (!valid)
+        {
+            throw new DomainValidationException($"Invalid trade review transition from {current} to {target}.");
+        }
     }
 }

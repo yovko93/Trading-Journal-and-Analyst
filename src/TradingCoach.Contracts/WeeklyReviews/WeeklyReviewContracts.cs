@@ -33,7 +33,10 @@ public sealed record WeeklyReviewSummaryResponse(
     decimal? PlanAdherenceRate,
     int? PerformanceScore,
     string CalculationVersion,
-    DateTimeOffset? StatisticsCompletedAt);
+    DateTimeOffset? StatisticsCompletedAt,
+    bool IsStale = false,
+    DateTimeOffset? StaleSince = null,
+    string? StaleReason = null);
 
 public sealed record WeeklyReviewTradeResponse(
     Guid Id,
@@ -48,7 +51,15 @@ public sealed record WeeklyReviewTradeResponse(
     decimal NetProfitLoss,
     decimal? RMultiple,
     TraderEmotion? PrimaryEmotion,
-    decimal DurationMinutes);
+    decimal DurationMinutes,
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<string>? Mistakes = null,
+    string? Notes = null,
+    bool NotesTruncated = false,
+    string? JournalExcerpt = null,
+    bool JournalExcerptTruncated = false,
+    string? ClassificationNotes = null,
+    bool ClassificationNotesTruncated = false);
 
 public sealed record WeeklyReviewBreakdownResponse(
     Guid Id,

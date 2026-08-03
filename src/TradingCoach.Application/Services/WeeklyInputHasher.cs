@@ -40,6 +40,14 @@ public sealed class WeeklyInputHasher : IWeeklyInputHasher
             Append(canonical, trade.PrimaryEmotion?.ToString());
             Append(canonical, trade.ConfidenceScore?.ToString(CultureInfo.InvariantCulture));
             Append(canonical, trade.DisciplineScore?.ToString(CultureInfo.InvariantCulture));
+            foreach (var tag in trade.Tags ?? []) Append(canonical, $"tag:{tag}");
+            foreach (var mistake in trade.Mistakes ?? []) Append(canonical, $"mistake:{mistake}");
+            Append(canonical, trade.Notes);
+            Append(canonical, trade.NotesTruncated ? "1" : "0");
+            Append(canonical, trade.JournalExcerpt);
+            Append(canonical, trade.JournalExcerptTruncated ? "1" : "0");
+            Append(canonical, trade.ClassificationNotes);
+            Append(canonical, trade.ClassificationNotesTruncated ? "1" : "0");
             canonical.Append('\n');
         }
 

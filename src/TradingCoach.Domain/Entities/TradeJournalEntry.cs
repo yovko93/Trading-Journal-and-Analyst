@@ -48,4 +48,41 @@ public sealed class TradeJournalEntry
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public void Update(
+        JournalEntryType entryType,
+        TraderEmotion emotion,
+        int? confidenceScore,
+        int? disciplineScore,
+        string content,
+        DateTimeOffset updatedAt)
+    {
+        if (IsDeleted)
+        {
+            throw new Domain.Exceptions.DomainValidationException("Deleted journal entries cannot be edited.");
+        }
+
+        EntryType = Guard.Defined(entryType, nameof(entryType));
+        Emotion = Guard.Defined(emotion, nameof(emotion));
+        ConfidenceScore = Guard.Score(confidenceScore, 1, 10, nameof(confidenceScore));
+        DisciplineScore = Guard.Score(disciplineScore, 1, 10, nameof(disciplineScore));
+        Content = Guard.Required(content, nameof(content));
+        UpdatedAt = Guard.Utc(updatedAt);
+    }
+
+    public void SoftDelete(DateTimeOffset deletedAt)
+    {
+        if (IsDeleted)
+        {
+            return;
+        }
+
+        IsDeleted = true;
+        DeletedAt = Guard.Utc(deletedAt);
+        UpdatedAt = DeletedAt.Value;
+    }
 }

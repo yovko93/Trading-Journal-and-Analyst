@@ -57,10 +57,12 @@ internal sealed class WeeklyReviewConfiguration : IEntityTypeConfiguration<Weekl
         builder.Property(review => review.RawAnalysisJson).HasColumnType("jsonb");
         builder.Property(review => review.WarningsJson).HasColumnType("jsonb");
         builder.Property(review => review.FailureReason).HasMaxLength(1000);
+        builder.Property(review => review.StaleReason).HasMaxLength(500);
         builder.HasIndex(review => new { review.TradingAccountId, review.WeekStartDate, review.TimeZoneId })
             .IsUnique();
         builder.HasIndex(review => new { review.TradingAccountId, review.PeriodStartUtc, review.PeriodEndUtc });
         builder.HasIndex(review => review.Status);
+        builder.HasIndex(review => new { review.TradingAccountId, review.IsStale });
 
         builder.HasMany(review => review.Findings)
             .WithOne(finding => finding.WeeklyReview)

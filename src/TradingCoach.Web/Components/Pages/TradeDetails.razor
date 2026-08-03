@@ -3,94 +3,70 @@
 @inject TradingCoachApiClient ApiClient
 
 <PageTitle>Trade Details | TradingCoach</PageTitle>
-
-<div class="page-heading">
-    <div>
-        <a class="back-link" href="/trades">← Trades</a>
-        <h1>Trade details</h1>
-        <p class="muted">Chronological execution evidence for this logical trade.</p>
-    </div>
-</div>
-
-@if (ErrorMessage is not null)
-{
-    <div class="alert error">@ErrorMessage</div>
-}
-else if (Trade is null)
-{
-    <p class="muted">Loading trade…</p>
-}
-else
-{
-    <section class="panel">
-        <div class="trade-hero">
-            <div><span class="eyebrow">Instrument</span><strong>@Trade.Instrument</strong><small>@(Trade.ContractSymbol ?? "No contract symbol")</small></div>
-            <div><span class="eyebrow">Direction</span><strong>@Trade.Direction</strong></div>
-            <div><span class="eyebrow">Status</span><strong>@Trade.Status</strong></div>
-            <div><span class="eyebrow">Net P&amp;L</span><strong class="@ProfitClass(Trade.NetProfitLoss)">@FormatMoney(Trade.NetProfitLoss)</strong></div>
-        </div>
-        <div class="metric-grid detail-metrics">
-            <div><strong>@FormatPrice(Trade.AverageEntryPrice)</strong><span>Average entry</span></div>
-            <div><strong>@FormatPrice(Trade.AverageExitPrice)</strong><span>Average exit</span></div>
-            <div><strong>@Trade.EnteredQuantity.ToString("0.####")</strong><span>Entered</span></div>
-            <div><strong>@Trade.ExitedQuantity.ToString("0.####")</strong><span>Exited</span></div>
-            <div><strong>@Trade.OpenQuantity.ToString("0.####")</strong><span>Open</span></div>
-            <div><strong>@FormatMoney(Trade.GrossProfitLoss)</strong><span>Gross P&amp;L</span></div>
-            <div><strong>@FormatMoney(Trade.Commission)</strong><span>Commission</span></div>
-            <div><strong>@FormatMoney(Trade.Fees)</strong><span>Fees</span></div>
-        </div>
+<div class="page-heading"><div><a class="back-link" href="/trades">← Trades</a><h1>Trade review</h1><p class="muted">Broker executions are read-only. The controls below update journal metadata only.</p></div></div>
+@if (Error is not null) { <div class="alert error">@Error</div> }
+@if (Message is not null) { <div class="alert success">@Message</div> }
+@if (Trade is null || Classification is null) { <p class="muted">Loading trade…</p> }
+else {
+    @if (Classification.StaleReviewCount > 0) { <div class="alert warning">One or more weekly reviews are out of date. The persisted snapshots remain visible until you explicitly recalculate them. <a href="/weekly-reviews">Open weekly reviews</a></div> }
+    @if (IsFrozen) { <div class="alert warning"><strong>Frozen trade.</strong> Ordinary classification and journal controls are disabled. Unfreeze with a reason to continue.</div> }
+    <section class="panel"><div class="trade-hero"><div><span class="eyebrow">Instrument</span><strong>@Trade.Instrument</strong><small>@(Trade.ContractSymbol ?? "No contract")</small></div><div><span class="eyebrow">Direction</span><strong>@Trade.Direction</strong></div><div><span class="eyebrow">Trade</span><strong>@Trade.Status</strong></div><div><span class="eyebrow">Review</span><strong>@Classification.ReviewStatus</strong></div><div><span class="eyebrow">Net P&amp;L</span><strong class="@ProfitClass(Trade.NetProfitLoss)">@Money(Trade.NetProfitLoss)</strong></div></div>
+        <div class="metric-grid detail-metrics"><div><strong>@Price(Trade.AverageEntryPrice)</strong><span>Average entry</span></div><div><strong>@Price(Trade.AverageExitPrice)</strong><span>Average exit</span></div><div><strong>@Trade.EnteredQuantity.ToString("0.####")</strong><span>Entered</span></div><div><strong>@Trade.ExitedQuantity.ToString("0.####")</strong><span>Exited</span></div><div><strong>@Money(Trade.Commission)</strong><span>Commission</span></div><div><strong>@Trade.ExecutionCount</strong><span>Immutable fills</span></div></div>
     </section>
 
-    <section class="panel">
-        <h2>Executions</h2>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Executed UTC</th><th>Type</th><th>Side</th><th>Quantity</th><th>Price</th><th>Commission</th><th>Fees</th><th>External ID</th></tr></thead>
-                <tbody>
-                    @foreach (var execution in Trade.Executions.OrderBy(execution => execution.ExecutedAt).ThenBy(execution => execution.Id))
-                    {
-                        <tr>
-                            <td>@execution.ExecutedAt.ToString("u")</td>
-                            <td>@execution.ExecutionType</td>
-                            <td>@execution.Side</td>
-                            <td>@execution.Quantity.ToString("0.####")</td>
-                            <td>@execution.Price.ToString("0.######")</td>
-                            <td>@execution.Commission.ToString("C2")</td>
-                            <td>@execution.Fees.ToString("C2")</td>
-                            <td>@(execution.ExternalExecutionId ?? "—")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+    <section class="panel"><div class="panel-title-row"><h2>Classification</h2><span class="status">@Classification.ReviewStatus</span></div>
+        <fieldset disabled="@IsFrozen"><div class="form-grid">
+            <label>Setup<select @bind="SetupId"><option value="">Unspecified</option>@foreach (var item in Setups.Where(value => !value.IsArchived || value.Id == Classification.TradingSetupId)) { <option value="@item.Id">@item.Name</option> }</select></label>
+            <label>Session<select @bind="Session">@foreach (var value in Enum.GetValues<TradingSession>()) { <option value="@value">@value</option> }</select></label>
+            <label>Higher-timeframe bias<select @bind="Bias">@foreach (var value in Enum.GetValues<MarketBias>()) { <option value="@value">@value</option> }</select></label>
+            <label>Review status<select @bind="ReviewStatus"><option value="Unreviewed">Unreviewed</option><option value="InReview">In review</option><option value="Reviewed">Reviewed</option></select></label>
+            <label>Planned risk<input type="number" step="0.01" min="0" @bind="PlannedRisk" /></label><label>Initial stop<input type="number" step="0.000001" min="0.000001" @bind="InitialStop" /></label><label>Planned target<input type="number" step="0.000001" min="0.000001" @bind="PlannedTarget" /></label>
+            <label class="inline-check"><input type="checkbox" @bind="FollowedPlan" /> Followed trading plan</label>
+            <label>Trade notes<textarea @bind="Notes" maxlength="8000"></textarea></label><label>Classification notes<textarea @bind="ClassificationNotes" maxlength="4000"></textarea></label>
         </div>
+        <h3>Tags</h3><div class="button-row">@foreach (var tag in Tags.Where(value => !value.IsArchived || SelectedTagIds.Contains(value.Id))) { <label class="inline-check"><input type="checkbox" checked="@SelectedTagIds.Contains(tag.Id)" @onchange="args => ToggleTag(tag.Id, args)" /> @tag.Name</label> }</div>
+        <div class="filter-bar"><label>New tag<input @bind="NewTagName" maxlength="80" /></label><button type="button" class="secondary compact" @onclick="CreateTagAsync">Create tag</button></div>
+        <h3>Mistakes</h3>@foreach (var mistake in Mistakes.Where(value => !value.IsArchived || MistakeStates.ContainsKey(value.Id))) { var state = GetMistakeState(mistake); <div class="filter-bar"><label class="inline-check"><input type="checkbox" checked="@state.Selected" @onchange="args => ToggleMistake(mistake.Id, args)" /> @mistake.Name</label><select @bind="state.Severity">@foreach (var severity in Enum.GetValues<MistakeSeverity>()) { <option value="@severity">@severity</option> }</select><input @bind="state.Notes" maxlength="1000" placeholder="Optional notes" disabled="@(!state.Selected)" /></div> }
+        <div class="button-row"><button type="button" class="primary" @onclick="SaveClassificationAsync" disabled="@Busy">Save changes</button><button type="button" class="secondary" @onclick="StartReviewAsync">Start review</button><button type="button" class="secondary" @onclick="MarkReviewedAsync">Mark reviewed</button></div></fieldset>
+        @if (Classification.ReviewStatus == TradeReviewStatus.Reviewed) { <button class="primary" @onclick="FreezeAsync" disabled="@Busy">Freeze finalized trade</button> }
+        @if (IsFrozen) { <div class="form-grid"><label>Unfreeze reason<input @bind="UnfreezeReason" maxlength="500" placeholder="Explain why this finalized trade must change" /></label></div><button class="primary" @onclick="UnfreezeAsync" disabled="@Busy">Unfreeze</button> }
     </section>
+
+    <section class="panel"><h2>Journal</h2><fieldset disabled="@IsFrozen"><div class="form-grid"><label>Entry type<select @bind="JournalType">@foreach (var value in Enum.GetValues<JournalEntryType>()) { <option value="@value">@value</option> }</select></label><label>Emotion<select @bind="Emotion">@foreach (var value in Enum.GetValues<TraderEmotion>()) { <option value="@value">@value</option> }</select></label><label>Confidence (1–10)<input type="number" min="1" max="10" @bind="Confidence" /></label><label>Discipline (1–10)<input type="number" min="1" max="10" @bind="Discipline" /></label><label>Content<textarea @bind="JournalContent" maxlength="8000"></textarea></label></div><div class="button-row"><button class="primary" @onclick="SaveJournalAsync">@(EditingJournalId is null ? "Add entry" : "Update entry")</button>@if (EditingJournalId is not null) { <button class="secondary" @onclick="ClearJournal">Cancel</button> }</div></fieldset>
+        @if (Trade.JournalEntries.Count == 0) { <div class="empty-state">No journal entries yet.</div> } else { @foreach (var entry in Trade.JournalEntries.OrderByDescending(value => value.CreatedAt)) { <article class="finding-card"><div class="panel-title-row"><strong>@entry.EntryType · @entry.Emotion</strong><small>@entry.UpdatedAt.ToLocalTime().ToString("g")</small></div><p>@entry.Content</p><p class="muted">Confidence @(entry.ConfidenceScore?.ToString() ?? "—") · Discipline @(entry.DisciplineScore?.ToString() ?? "—")</p>@if (!IsFrozen) { <button class="secondary compact" @onclick="() => EditJournal(entry)">Edit</button> <button class="secondary compact" @onclick="() => DeleteJournalAsync(entry.Id)">Delete</button> }</article> } }
+    </section>
+
+    <section class="panel"><h2>Controlled display correction</h2><p class="muted">This never edits broker rows, fills, timing, quantity, or P&amp;L. Financial-impacting instrument changes are rejected.</p><fieldset disabled="@IsFrozen"><div class="form-grid"><label>Instrument<input @bind="CorrectionInstrument" maxlength="32" /></label><label>Contract symbol<input @bind="CorrectionContract" maxlength="48" /></label><label>Reason<input @bind="CorrectionReason" maxlength="1000" /></label></div><button class="secondary" @onclick="CorrectAsync">Apply correction</button></fieldset></section>
+
+    <section class="panel"><h2>Audit timeline</h2>@if (Audit.Count == 0) { <div class="empty-state">No user changes recorded yet.</div> } else { @foreach (var item in Audit.OrderByDescending(value => value.CreatedAt)) { <article class="finding-card"><div class="panel-title-row"><strong>@item.ChangeType</strong><small>@item.CreatedAt.ToLocalTime().ToString("g")</small></div><p><strong>Fields:</strong> @item.ChangedFieldsJson</p>@if (item.Reason is not null) { <p><strong>Reason:</strong> @item.Reason</p> }<details><summary>Safe before/after values</summary><pre>@item.PreviousValuesJson</pre><pre>@item.NewValuesJson</pre></details></article> } }</section>
+
+    <section class="panel"><h2>Immutable executions</h2><div class="table-wrap"><table><thead><tr><th>Executed UTC</th><th>Type</th><th>Side</th><th>Quantity</th><th>Price</th><th>Commission</th><th>Fees</th><th>External ID</th></tr></thead><tbody>@foreach (var execution in Trade.Executions.OrderBy(value => value.ExecutedAt)) { <tr><td>@execution.ExecutedAt.ToString("u")</td><td>@execution.ExecutionType</td><td>@execution.Side</td><td>@execution.Quantity.ToString("0.####")</td><td>@execution.Price.ToString("0.######")</td><td>@execution.Commission.ToString("C2")</td><td>@execution.Fees.ToString("C2")</td><td>@(execution.ExternalExecutionId ?? "—")</td></tr> }</tbody></table></div></section>
 }
 
 @code {
-    [Parameter]
-    public Guid TradeId { get; set; }
-
-    private TradeResponse? Trade { get; set; }
-    private string? ErrorMessage { get; set; }
-
-    protected override async Task OnParametersSetAsync()
-    {
-        try
-        {
-            Trade = await ApiClient.GetTradeAsync(TradeId);
-        }
-        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
-        {
-            ErrorMessage = exception.Message;
-        }
-    }
-
-    private static string FormatPrice(decimal? value) => value?.ToString("0.######") ?? "—";
-    private static string FormatMoney(decimal? value) => value is null ? "—" : $"{value.Value:C2}";
-    private static string ProfitClass(decimal? value) => value switch
-    {
-        > 0 => "profit",
-        < 0 => "loss",
-        _ => string.Empty,
-    };
+    [Parameter] public Guid TradeId { get; set; }
+    private TradeResponse? Trade; private TradeClassificationResponse? Classification; private List<TradingSetupResponse> Setups = []; private List<TradingMistakeResponse> Mistakes = []; private List<TradeTagResponse> Tags = []; private List<TradeAuditEntryResponse> Audit = [];
+    private string SetupId = ""; private TradingSession Session; private MarketBias Bias; private TradeReviewStatus ReviewStatus; private bool FollowedPlan; private decimal? PlannedRisk; private decimal? InitialStop; private decimal? PlannedTarget; private string? Notes; private string? ClassificationNotes; private HashSet<Guid> SelectedTagIds = []; private Dictionary<Guid, MistakeState> MistakeStates = [];
+    private string NewTagName = ""; private string UnfreezeReason = ""; private JournalEntryType JournalType = JournalEntryType.PostTrade; private TraderEmotion Emotion; private int? Confidence; private int? Discipline; private string JournalContent = ""; private Guid? EditingJournalId;
+    private string CorrectionInstrument = ""; private string? CorrectionContract; private string CorrectionReason = ""; private string? Error; private string? Message; private bool Busy;
+    private bool IsFrozen => Classification?.ReviewStatus == TradeReviewStatus.Frozen;
+    protected override Task OnParametersSetAsync() => LoadAsync();
+    private async Task LoadAsync() { Error = null; try { Trade = await ApiClient.GetTradeAsync(TradeId); Classification = await ApiClient.GetTradeClassificationAsync(TradeId); Setups = (await ApiClient.GetTradingSetupsAsync(true)).ToList(); Mistakes = (await ApiClient.GetTradingMistakesAsync(true)).ToList(); Tags = (await ApiClient.GetTagsAsync(true)).ToList(); Audit = (await ApiClient.GetTradeAuditAsync(TradeId)).ToList(); Populate(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private void Populate() { var value = Classification!; SetupId = value.TradingSetupId?.ToString("D") ?? ""; Session = value.Session; Bias = value.HigherTimeframeBias; ReviewStatus = value.ReviewStatus; FollowedPlan = value.FollowedTradingPlan; PlannedRisk = value.PlannedRiskAmount; InitialStop = value.InitialStopPrice; PlannedTarget = value.PlannedTargetPrice; Notes = value.Notes; ClassificationNotes = value.ClassificationNotes; SelectedTagIds = value.Tags.Select(item => item.Id).ToHashSet(); MistakeStates = value.Mistakes.ToDictionary(item => item.Id, item => new MistakeState { Selected = true, Severity = item.Severity, Notes = item.Notes }); CorrectionInstrument = Trade!.Instrument; CorrectionContract = Trade.ContractSymbol; }
+    private async Task SaveClassificationAsync() { if (Classification is null) return; Busy = true; Error = Message = null; try { Classification = await ApiClient.UpdateTradeClassificationAsync(TradeId, Request(ReviewStatus)); Message = "Classification saved."; await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } finally { Busy = false; } }
+    private UpdateTradeClassificationRequest Request(TradeReviewStatus status) => new() { TradingSetupId = Guid.TryParse(SetupId, out var id) ? id : null, Session = Session, HigherTimeframeBias = Bias, FollowedTradingPlan = FollowedPlan, PlannedRiskAmount = PlannedRisk, InitialStopPrice = InitialStop, PlannedTargetPrice = PlannedTarget, Notes = Notes, ClassificationNotes = ClassificationNotes, ReviewStatus = status, TagIds = SelectedTagIds.ToArray(), Mistakes = MistakeStates.Where(item => item.Value.Selected).Select(item => new TradeMistakeAssignmentRequest { TradingMistakeId = item.Key, Severity = item.Value.Severity, Notes = item.Value.Notes }).ToArray(), ExpectedConcurrencyToken = Classification!.ConcurrencyToken };
+    private async Task StartReviewAsync() { ReviewStatus = TradeReviewStatus.InReview; await SaveClassificationAsync(); } private async Task MarkReviewedAsync() { ReviewStatus = TradeReviewStatus.Reviewed; await SaveClassificationAsync(); }
+    private async Task FreezeAsync() { try { Classification = await ApiClient.FreezeTradeAsync(TradeId, new FreezeTradeRequest { ExpectedConcurrencyToken = Classification!.ConcurrencyToken }); Message = "Trade frozen."; await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private async Task UnfreezeAsync() { try { Classification = await ApiClient.UnfreezeTradeAsync(TradeId, new UnfreezeTradeRequest { Reason = UnfreezeReason, ExpectedConcurrencyToken = Classification!.ConcurrencyToken }); Message = "Trade unfrozen."; UnfreezeReason = ""; await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private void ToggleTag(Guid id, ChangeEventArgs args) { if (args.Value is true) SelectedTagIds.Add(id); else SelectedTagIds.Remove(id); }
+    private MistakeState GetMistakeState(TradingMistakeResponse item) { if (!MistakeStates.TryGetValue(item.Id, out var state)) MistakeStates[item.Id] = state = new MistakeState { Severity = item.DefaultSeverity }; return state; }
+    private void ToggleMistake(Guid id, ChangeEventArgs args) => GetMistakeState(Mistakes.Single(value => value.Id == id)).Selected = args.Value is true;
+    private async Task CreateTagAsync() { try { var tag = await ApiClient.CreateTagAsync(new SaveTagRequest { Name = NewTagName }); SelectedTagIds.Add(tag.Id); NewTagName = ""; Tags = (await ApiClient.GetTagsAsync(true)).ToList(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private async Task SaveJournalAsync() { try { if (EditingJournalId is null) await ApiClient.AddTradeJournalEntryAsync(TradeId, new AddTradeJournalEntryRequest { EntryType = JournalType, Emotion = Emotion, ConfidenceScore = Confidence, DisciplineScore = Discipline, Content = JournalContent }); else await ApiClient.UpdateTradeJournalEntryAsync(TradeId, EditingJournalId.Value, new UpdateTradeJournalEntryRequest { EntryType = JournalType, Emotion = Emotion, ConfidenceScore = Confidence, DisciplineScore = Discipline, Content = JournalContent, ExpectedConcurrencyToken = Classification!.ConcurrencyToken }); ClearJournal(); await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private void EditJournal(TradeJournalEntryResponse item) { EditingJournalId = item.Id; JournalType = item.EntryType; Emotion = item.Emotion; Confidence = item.ConfidenceScore; Discipline = item.DisciplineScore; JournalContent = item.Content; }
+    private async Task DeleteJournalAsync(Guid id) { try { await ApiClient.DeleteTradeJournalEntryAsync(TradeId, id, new DeleteTradeJournalEntryRequest { ExpectedConcurrencyToken = Classification!.ConcurrencyToken }); await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private void ClearJournal() { EditingJournalId = null; JournalType = JournalEntryType.PostTrade; Emotion = TraderEmotion.Neutral; Confidence = Discipline = null; JournalContent = ""; }
+    private async Task CorrectAsync() { try { await ApiClient.CorrectTradeAsync(TradeId, new CorrectTradeMetadataRequest { Instrument = CorrectionInstrument, ContractSymbol = CorrectionContract, Reason = CorrectionReason, ExpectedConcurrencyToken = Classification!.ConcurrencyToken }); CorrectionReason = ""; await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private static string Price(decimal? value) => value?.ToString("0.######") ?? "—"; private static string Money(decimal? value) => value is null ? "—" : $"{value.Value:C2}"; private static string ProfitClass(decimal? value) => value > 0 ? "profit" : value < 0 ? "loss" : "";
+    private sealed class MistakeState { public bool Selected { get; set; } public MistakeSeverity Severity { get; set; } public string? Notes { get; set; } }
 }

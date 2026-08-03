@@ -61,6 +61,14 @@ public sealed class TradesController(ITradeService service) : ControllerBase
         [FromQuery] Guid? tradingAccountId,
         [FromQuery] string? instrument,
         [FromQuery] ContractTradeStatus? status,
+        [FromQuery] Guid? tradingSetupId,
+        [FromQuery] TradingCoach.Contracts.Enums.TradingSession? session,
+        [FromQuery] TradingCoach.Contracts.Enums.TradeReviewStatus? reviewStatus,
+        [FromQuery] bool? followedTradingPlan,
+        [FromQuery] Guid? tradingMistakeId,
+        [FromQuery] Guid? tagId,
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default)
@@ -71,7 +79,15 @@ public sealed class TradesController(ITradeService service) : ControllerBase
                 instrument,
                 status is null ? null : (DomainEnums.TradeStatus)status,
                 page,
-                pageSize),
+                pageSize,
+                tradingSetupId,
+                session is null ? null : (DomainEnums.TradingSession)session,
+                reviewStatus is null ? null : (DomainEnums.TradeReviewStatus)reviewStatus,
+                followedTradingPlan,
+                tradingMistakeId,
+                tagId,
+                from,
+                to),
             cancellationToken);
         return Ok(new PagedResponse<TradeResponse>(
             trades.Items.Select(ApiContractMapper.Map).ToArray(),
@@ -127,5 +143,25 @@ public sealed class TradesController(ITradeService service) : ControllerBase
         var response = ApiContractMapper.Map(entry);
 
         return CreatedAtAction(nameof(GetById), new { id = tradeId }, response);
+    }
+
+    [HttpPut("{tradeId:guid}/journal-entries/{journalEntryId:guid}")]
+    public async Task<ActionResult<TradeJournalEntryResponse>> UpdateJournalEntry(Guid tradeId,
+        Guid journalEntryId, UpdateTradeJournalEntryRequest request, CancellationToken cancellationToken)
+    {
+        var value = await service.UpdateJournalEntryAsync(tradeId, journalEntryId,
+            new UpdateJournalEntryCommand((DomainEnums.JournalEntryType)request.EntryType,
+                (DomainEnums.TraderEmotion)request.Emotion, request.ConfidenceScore,
+                request.DisciplineScore, request.Content, request.ExpectedConcurrencyToken), cancellationToken);
+        return Ok(ApiContractMapper.Map(value));
+    }
+
+    [HttpDelete("{tradeId:guid}/journal-entries/{journalEntryId:guid}")]
+    public async Task<IActionResult> DeleteJournalEntry(Guid tradeId, Guid journalEntryId,
+        DeleteTradeJournalEntryRequest request, CancellationToken cancellationToken)
+    {
+        await service.DeleteJournalEntryAsync(tradeId, journalEntryId,
+            request.ExpectedConcurrencyToken, cancellationToken);
+        return NoContent();
     }
 }

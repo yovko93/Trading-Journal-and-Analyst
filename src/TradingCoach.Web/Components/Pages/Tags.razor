@@ -1,0 +1,21 @@
+@page "/settings/tags"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Tags | TradingCoach</PageTitle>
+<div class="page-heading"><div><h1>Trade tags</h1><p class="muted">Reusable labels for filtering and reviewing trades.</p></div></div>
+@if (Error is not null) { <div class="alert error">@Error</div> }
+@if (Message is not null) { <div class="alert success">@Message</div> }
+<section class="panel"><h2>@(EditingId is null ? "Create tag" : "Edit tag")</h2><div class="filter-bar"><label>Name<input @bind="Name" maxlength="80" /></label><label>Description<input @bind="Description" maxlength="500" /></label><button class="primary compact" @onclick="SaveAsync">Save tag</button>@if (EditingId is not null) { <button class="secondary compact" @onclick="Clear">Cancel</button> }</div></section>
+<section class="panel"><div class="panel-title-row"><h2>Tags</h2><label class="inline-check"><input type="checkbox" @bind="IncludeArchived" @bind:after="LoadAsync" /> Show archived</label></div>
+@if (Loading) { <p class="muted">Loading tags…</p> } else if (Items.Count == 0) { <div class="empty-state">No tags yet.</div> } else { <div class="table-wrap"><table><thead><tr><th>Name</th><th>Description</th><th>Usage</th><th>Status</th><th></th></tr></thead><tbody>@foreach (var item in Items) { <tr><td><strong>@item.Name</strong></td><td>@(item.Description ?? "—")</td><td>@item.UsageCount</td><td>@(item.IsArchived ? "Archived" : "Active")</td><td><button class="secondary compact" @onclick="() => Edit(item)">Edit</button> <button class="secondary compact" @onclick="() => ToggleAsync(item)">@(item.IsArchived ? "Reactivate" : "Archive")</button></td></tr> }</tbody></table></div> }
+</section>
+@code {
+    private List<TradeTagResponse> Items=[]; private Guid? EditingId; private string Name=""; private string? Description; private bool IncludeArchived; private bool Loading; private string? Error; private string? Message;
+    protected override Task OnInitializedAsync()=>LoadAsync();
+    private async Task LoadAsync(){Loading=true;Error=null;try{Items=(await ApiClient.GetTagsAsync(IncludeArchived)).ToList();}catch(Exception ex) when(ex is TradingCoachApiException or HttpRequestException){Error=ex.Message;}finally{Loading=false;}}
+    private async Task SaveAsync(){Error=Message=null;try{var request=new SaveTagRequest{Name=Name,Description=Description};if(EditingId is null)await ApiClient.CreateTagAsync(request);else await ApiClient.UpdateTagAsync(EditingId.Value,request);Message="Tag saved.";Clear();await LoadAsync();}catch(Exception ex) when(ex is TradingCoachApiException or HttpRequestException){Error=ex.Message;}}
+    private void Edit(TradeTagResponse item){EditingId=item.Id;Name=item.Name;Description=item.Description;}
+    private async Task ToggleAsync(TradeTagResponse item){try{await ApiClient.SetTagArchivedAsync(item.Id,!item.IsArchived);await LoadAsync();}catch(Exception ex) when(ex is TradingCoachApiException or HttpRequestException){Error=ex.Message;}}
+    private void Clear(){EditingId=null;Name="";Description=null;}
+}

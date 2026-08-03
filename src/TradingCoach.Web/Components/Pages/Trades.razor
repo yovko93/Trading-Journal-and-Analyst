@@ -36,6 +36,13 @@
                 <option value="Closed">Closed</option>
             </select>
         </label>
+        <label>Setup<select @bind="SetupFilter"><option value="">All setups</option>@foreach (var item in Setups) { <option value="@item.Id">@item.Name</option> }</select></label>
+        <label>Session<select @bind="SessionFilter"><option value="">All sessions</option>@foreach (var value in Enum.GetValues<TradingSession>()) { <option value="@value">@value</option> }</select></label>
+        <label>Review<select @bind="ReviewFilter"><option value="">All review states</option>@foreach (var value in Enum.GetValues<TradeReviewStatus>()) { <option value="@value">@value</option> }</select></label>
+        <label>Plan<select @bind="PlanFilter"><option value="">Either</option><option value="true">Followed</option><option value="false">Not followed</option></select></label>
+        <label>Mistake<select @bind="MistakeFilter"><option value="">Any mistake</option>@foreach (var item in Mistakes) { <option value="@item.Id">@item.Name</option> }</select></label>
+        <label>Tag<select @bind="TagFilter"><option value="">Any tag</option>@foreach (var item in Tags) { <option value="@item.Id">@item.Name</option> }</select></label>
+        <label>From<input type="date" @bind="FromDate" /></label><label>To<input type="date" @bind="ToDate" /></label>
         <button class="primary compact" type="button" @onclick="ApplyFiltersAsync">Apply filters</button>
     </div>
 
@@ -56,22 +63,19 @@
         <div class="table-wrap">
             <table class="trade-table">
                 <thead>
-                    <tr><th>Instrument</th><th>Direction</th><th>Opened</th><th>Closed</th><th>Status</th><th>Quantity</th><th>Average entry</th><th>Average exit</th><th>Net P&amp;L</th><th>Fills</th></tr>
+                    <tr><th>Instrument</th><th>Opened</th><th>Setup</th><th>Session</th><th>Plan</th><th>Review</th><th>Tags</th><th>Mistakes</th><th>Net P&amp;L</th><th>Review data</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var trade in TradePage.Items)
                     {
                         <tr class="clickable" @onclick="() => OpenTrade(trade.Id)">
                             <td><strong>@trade.Instrument</strong><br /><small>@(trade.ContractSymbol ?? "root symbol")</small></td>
-                            <td><span class="direction @trade.Direction.ToString().ToLowerInvariant()">@trade.Direction</span></td>
                             <td>@trade.OpenedAt.ToLocalTime().ToString("g")</td>
-                            <td>@(trade.ClosedAt?.ToLocalTime().ToString("g") ?? "—")</td>
-                            <td><span class="status @(trade.Status == TradeStatus.Closed ? "success" : "processing")">@trade.Status</span></td>
-                            <td>@trade.EnteredQuantity.ToString("0.####")</td>
-                            <td>@FormatPrice(trade.AverageEntryPrice)</td>
-                            <td>@FormatPrice(trade.AverageExitPrice)</td>
+                            <td>@(trade.SetupName ?? "—")</td><td>@trade.Session</td><td>@(trade.FollowedTradingPlan ? "Followed" : "No")</td>
+                            <td><span class="status @(trade.ReviewStatus == TradeReviewStatus.Frozen ? "success" : "processing")">@trade.ReviewStatus</span></td>
+                            <td>@(trade.Tags?.Count ?? 0)</td><td>@(trade.Mistakes?.Count ?? 0)</td>
                             <td class="@ProfitClass(trade.NetProfitLoss)">@FormatMoney(trade.NetProfitLoss)</td>
-                            <td>@trade.ExecutionCount</td>
+                            <td>@(trade.StaleReviewCount > 0 ? "Out of date" : trade.AffectedReviewCount > 0 ? "Current" : "—")</td>
                         </tr>
                     }
                 </tbody>
@@ -90,10 +94,21 @@
     private NavigationManager Navigation { get; set; } = null!;
 
     private List<TradingAccountResponse> Accounts { get; set; } = [];
+    private List<TradingSetupResponse> Setups { get; set; } = [];
+    private List<TradingMistakeResponse> Mistakes { get; set; } = [];
+    private List<TradeTagResponse> Tags { get; set; } = [];
     private PagedResponse<TradeResponse>? TradePage { get; set; }
     private string AccountFilter { get; set; } = string.Empty;
     private string InstrumentFilter { get; set; } = string.Empty;
     private string StatusFilter { get; set; } = string.Empty;
+    private string SetupFilter { get; set; } = string.Empty;
+    private string SessionFilter { get; set; } = string.Empty;
+    private string ReviewFilter { get; set; } = string.Empty;
+    private string PlanFilter { get; set; } = string.Empty;
+    private string MistakeFilter { get; set; } = string.Empty;
+    private string TagFilter { get; set; } = string.Empty;
+    private DateTime? FromDate { get; set; }
+    private DateTime? ToDate { get; set; }
     private int Page { get; set; } = 1;
     private string? ErrorMessage { get; set; }
 
@@ -102,6 +117,9 @@
         try
         {
             Accounts = (await ApiClient.GetAccountsAsync()).ToList();
+            Setups = (await ApiClient.GetTradingSetupsAsync()).ToList();
+            Mistakes = (await ApiClient.GetTradingMistakesAsync()).ToList();
+            Tags = (await ApiClient.GetTagsAsync()).ToList();
             var activeAccount = await ActiveAccountStore.GetAsync();
             AccountFilter = activeAccount?.ToString("D") ?? string.Empty;
             await LoadAsync();
@@ -126,7 +144,15 @@
                 InstrumentFilter,
                 status,
                 Page,
-                25);
+                25,
+                Guid.TryParse(SetupFilter, out var setupId) ? setupId : null,
+                Enum.TryParse<TradingSession>(SessionFilter, out var session) ? session : null,
+                Enum.TryParse<TradeReviewStatus>(ReviewFilter, out var review) ? review : null,
+                bool.TryParse(PlanFilter, out var plan) ? plan : null,
+                Guid.TryParse(MistakeFilter, out var mistakeId) ? mistakeId : null,
+                Guid.TryParse(TagFilter, out var tagId) ? tagId : null,
+                FromDate is null ? null : new DateTimeOffset(DateTime.SpecifyKind(FromDate.Value, DateTimeKind.Utc)),
+                ToDate is null ? null : new DateTimeOffset(DateTime.SpecifyKind(ToDate.Value.AddDays(1), DateTimeKind.Utc)));
         }
         catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
         {

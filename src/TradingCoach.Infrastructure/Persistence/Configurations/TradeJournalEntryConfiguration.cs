@@ -24,5 +24,6 @@ internal sealed class TradeJournalEntryConfiguration : IEntityTypeConfiguration<
         builder.Property(entry => entry.Emotion).HasConversion<string>().HasMaxLength(24);
         builder.Property(entry => entry.Content).HasMaxLength(8000).IsRequired();
         builder.HasIndex(entry => new { entry.TradeId, entry.CreatedAt });
+        builder.HasIndex(entry => new { entry.TradeId, entry.IsDeleted });
     }
 }

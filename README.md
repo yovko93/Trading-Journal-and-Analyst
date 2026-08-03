@@ -16,6 +16,8 @@ Implemented:
 - interactive Blazor registration, login, logout, accounts, imports, import rows, trades, and trade details
 - deterministic weekly statistics, persistent trade snapshots, breakdowns, equity curves, findings, and safe recalculation
 - interactive weekly-review generation, history, details, and a persisted-equity SVG chart
+- safe trade classification with reusable setups, tags, mistake definitions, journal editing, review/freeze lifecycle, and controlled logical corrections
+- explicit optimistic concurrency, append-only trade audit history, and weekly-review stale/recalculation workflow
 - PostgreSQL migrations and automated tests, including real PostgreSQL Testcontainers tests
 
 AI, market data, broker APIs, scheduled jobs, and automatic execution remain intentionally out of scope.
@@ -37,7 +39,7 @@ Web/API/Worker -> Infrastructure -> Application -> Domain
 - `TradingCoach.Web`: separate interactive Blazor server app that calls the API
 - `TradingCoach.Worker`: idle extension host; no scheduled work runs in this milestone
 
-See [docs/architecture.md](docs/architecture.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
+See [docs/architecture.md](docs/architecture.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
 
 ## Prerequisites
 
@@ -66,6 +68,7 @@ The migrations are:
 1. `InitialTradingJournalSchema`
 2. `AddIdentityAndBrokerImportWorkflow`
 3. `AddWeeklyStatisticsEngine`
+4. `AddTradeClassificationAndAudit`
 
 The second migration adds Identity foreign keys to existing ownership fields. To preserve milestone-one rows, it creates locked placeholder Identity principals for any legacy synthetic owner IDs before adding the constraints. These placeholders have no username, email, or password and cannot log in; existing rows remain intact but inaccessible until a future explicit ownership-reassignment workflow. No database reset is required.
 
@@ -262,6 +265,30 @@ Responses include average entry/exit price, entered/exited/open quantity, gross 
 
 Unknown instruments still group successfully, but gross and net P&L remain `null` and the import response includes a warning.
 
+## Trade classification and corrections
+
+The trade-details page separates read-only broker/execution facts from user-owned journal metadata. A trade begins `Unreviewed`, may move through `InReview` and `Reviewed`, and may be explicitly frozen. Frozen trades reject ordinary metadata and journal mutations until an owner supplies a reason to unfreeze them. Setup names are saved both as an owned `TradingSetupId` and a denormalized display value on the trade, so a later definition rename does not rewrite historical classification.
+
+Every trade detail returns an opaque `concurrencyToken`. Classification, freeze, unfreeze, correction, and journal update/delete requests must send the token they loaded. Stale tokens return `409 Conflict` with Problem Details code `TRADE_CONCURRENCY_CONFLICT`; changes are never silently overwritten.
+
+Classification endpoints:
+
+```text
+GET  /api/trades/{tradeId}/classification
+PUT  /api/trades/{tradeId}/classification
+POST /api/trades/{tradeId}/freeze
+POST /api/trades/{tradeId}/unfreeze
+POST /api/trades/{tradeId}/corrections
+GET  /api/trades/{tradeId}/audit?page=1&pageSize=50
+POST /api/trades/bulk-classification
+PUT    /api/trades/{tradeId}/journal-entries/{entryId}
+DELETE /api/trades/{tradeId}/journal-entries/{entryId}
+```
+
+User-owned catalogs expose create/list/get/update/archive/reactivate routes under `/api/trading-setups`, `/api/trading-mistakes`, and `/api/tags`. Archived definitions remain attached to historical trades but cannot be newly assigned. The Blazor catalog pages are `/settings/trading-setups` and `/settings/trading-mistakes`; `/trades` provides server-side classification filters and `/trades/{id}` provides the full workflow and audit timeline.
+
+The correction endpoint accepts only instrument and contract display metadata plus a mandatory reason. It never accepts or changes direction, execution time/price/quantity, averages, P&L, commission, fees, or imported broker identifiers. An instrument change with an unknown or different futures point value is rejected because a future projection-reconciliation workflow is required.
+
 ## Weekly statistics
 
 The `/weekly-reviews` page generates a deterministic review for an owned account, completed Monday-to-Sunday week, and selected IANA time zone. `America/New_York` is the UI default. Local Monday 00:00 is inclusive and the following local Monday 00:00 is exclusive; both boundaries are converted independently to UTC so daylight-saving transition weeks remain correct.
@@ -304,6 +331,8 @@ The statistics engine produces evidence-linked observations for setup performanc
 
 Each review stores `weekly-statistics-v1`, a SHA-256 hash of explicitly ordered snapshot inputs, immutable per-trade values, warnings, breakdowns, equity points, and finding references. An unchanged request returns the existing review. Changed inputs are calculated first, then calculation-owned children are replaced atomically; manual and future AI findings are preserved.
 
+When an included source trade changes an input used by snapshots, breakdowns, statistics, or future AI preparation, the calculated review is marked `IsStale` with a timestamp and safe reason. Its existing snapshot is retained and displayed as out of date. No background recalculation occurs. The existing generation endpoint recalculates only when the user explicitly requests it; success replaces calculation-owned children, changes the input hash when relevant, and clears stale state. AI preparation now includes bounded deterministic tags, mistake assignments, trade notes, classification notes, and a selected journal excerpt with explicit truncation flags; no AI call exists.
+
 ## Authorization behavior
 
 All account, trade, execution, journal-entry, and import endpoints require a bearer token. Queries are scoped inside the Application and persistence boundaries. Access to another user's resource returns `404 Not Found` so resource existence is not disclosed. Unauthenticated calls return `401 Unauthorized`.
@@ -317,18 +346,19 @@ $env:DOCKER_API_VERSION = "1.43" # only for older Docker Engine versions
 dotnet test TradingCoach.sln --configuration Release --no-build --no-restore
 ```
 
-The suite contains 137 tests: 11 domain, 91 application/parser/calculation, and 35 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory.
+The suite contains 158 tests: 24 domain, 93 application/parser/calculation, and 41 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory.
 
 ## Current limitations
 
 - no safe historical projection rebuilding; out-of-order imported executions are skipped
 - uploaded CSV files are not retained after parsing; normalized raw row JSON is retained
-- only the Tradovate CSV parser is implemented
+- Tradovate and Topstep are the only implemented broker CSV parsers
 - no broker REST/WebSocket synchronization
 - weekly reviews must be generated manually; there is no scheduler or background queue
 - drawdown percentage is null until a trustworthy pre-week balance baseline exists
 - no screenshots UI, AI, market data, scheduled jobs, billing, or automatic execution
+- no execution-projection reconciliation; financially significant instrument corrections are rejected
 
 ## Recommended next milestone
 
-Add editable trade classification and a review-freeze/correction workflow, then introduce an AI interpretation adapter that consumes only `WeeklyReviewAiInput`. Keep authoritative metrics in the deterministic engine and require every AI theme to cite persisted snapshot trade IDs.
+Add an explicit imported-execution projection reconciliation workflow for approved historical symbol corrections. It should rebuild projections from immutable broker facts, preview financial differences, preserve audit evidence, and require deliberate user confirmation before replacing generated executions.

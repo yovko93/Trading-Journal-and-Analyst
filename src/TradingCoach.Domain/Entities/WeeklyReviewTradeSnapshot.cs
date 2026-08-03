@@ -36,7 +36,15 @@ public sealed class WeeklyReviewTradeSnapshot
         TraderEmotion? primaryEmotion,
         int? confidenceScore,
         int? disciplineScore,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string? tagsJson = null,
+        string? mistakesJson = null,
+        string? notes = null,
+        bool notesTruncated = false,
+        string? journalExcerpt = null,
+        bool journalExcerptTruncated = false,
+        string? classificationNotes = null,
+        bool classificationNotesTruncated = false)
     {
         Id = Guid.NewGuid();
         WeeklyReviewId = Guard.NotEmpty(weeklyReviewId, nameof(weeklyReviewId));
@@ -66,6 +74,14 @@ public sealed class WeeklyReviewTradeSnapshot
         ConfidenceScore = Guard.Score(confidenceScore, 1, 10, nameof(confidenceScore));
         DisciplineScore = Guard.Score(disciplineScore, 1, 10, nameof(disciplineScore));
         CreatedAt = Guard.Utc(createdAt);
+        TagsJson = Guard.Optional(tagsJson);
+        MistakesJson = Guard.Optional(mistakesJson);
+        Notes = Guard.Optional(notes);
+        NotesTruncated = notesTruncated;
+        JournalExcerpt = Guard.Optional(journalExcerpt);
+        JournalExcerptTruncated = journalExcerptTruncated;
+        ClassificationNotes = Guard.Optional(classificationNotes);
+        ClassificationNotesTruncated = classificationNotesTruncated;
     }
 
     public Guid Id { get; private set; }
@@ -98,6 +114,14 @@ public sealed class WeeklyReviewTradeSnapshot
     public int? ConfidenceScore { get; private set; }
     public int? DisciplineScore { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+    public string? TagsJson { get; private set; }
+    public string? MistakesJson { get; private set; }
+    public string? Notes { get; private set; }
+    public bool NotesTruncated { get; private set; }
+    public string? JournalExcerpt { get; private set; }
+    public bool JournalExcerptTruncated { get; private set; }
+    public string? ClassificationNotes { get; private set; }
+    public bool ClassificationNotesTruncated { get; private set; }
 
     private static decimal Round(decimal value, int decimals) =>
         decimal.Round(value, decimals, MidpointRounding.AwayFromZero);

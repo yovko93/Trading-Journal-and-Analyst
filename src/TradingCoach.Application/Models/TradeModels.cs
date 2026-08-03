@@ -39,7 +39,15 @@ public sealed record TradeQuery(
     string? Instrument,
     TradeStatus? Status,
     int Page,
-    int PageSize);
+    int PageSize,
+    Guid? TradingSetupId = null,
+    TradingSession? Session = null,
+    TradeReviewStatus? ReviewStatus = null,
+    bool? FollowedTradingPlan = null,
+    Guid? TradingMistakeId = null,
+    Guid? TagId = null,
+    DateTimeOffset? From = null,
+    DateTimeOffset? To = null);
 
 public sealed record TradeExecutionModel(
     Guid Id,
@@ -61,7 +69,9 @@ public sealed record TradeJournalEntryModel(
     int? DisciplineScore,
     string Content,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool IsDeleted = false,
+    DateTimeOffset? DeletedAt = null);
 
 public sealed record TradeModel(
     Guid Id,
@@ -94,4 +104,15 @@ public sealed record TradeModel(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<TradeExecutionModel> Executions,
-    IReadOnlyList<TradeJournalEntryModel> JournalEntries);
+    IReadOnlyList<TradeJournalEntryModel> JournalEntries,
+    TradeReviewStatus ReviewStatus = TradeReviewStatus.Unreviewed,
+    DateTimeOffset? ReviewedAt = null,
+    DateTimeOffset? FrozenAt = null,
+    DateTimeOffset? ClassificationUpdatedAt = null,
+    string ConcurrencyToken = "",
+    Guid? TradingSetupId = null,
+    string? ClassificationNotes = null,
+    IReadOnlyList<TradeTagModel>? Tags = null,
+    IReadOnlyList<AssignedTradeMistakeModel>? Mistakes = null,
+    int AffectedReviewCount = 0,
+    int StaleReviewCount = 0);

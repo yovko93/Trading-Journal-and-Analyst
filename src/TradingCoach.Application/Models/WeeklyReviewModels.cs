@@ -54,7 +54,15 @@ public sealed record WeeklyTradeInput(
     decimal DurationMinutes,
     TraderEmotion? PrimaryEmotion,
     int? ConfidenceScore,
-    int? DisciplineScore);
+    int? DisciplineScore,
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<string>? Mistakes = null,
+    string? Notes = null,
+    bool NotesTruncated = false,
+    string? JournalExcerpt = null,
+    bool JournalExcerptTruncated = false,
+    string? ClassificationNotes = null,
+    bool ClassificationNotesTruncated = false);
 
 public sealed record WeeklyStatisticsContext(
     TimeZoneInfo TimeZone,
@@ -156,7 +164,10 @@ public sealed record WeeklyReviewSummaryModel(
     decimal? PlanAdherenceRate,
     int? PerformanceScore,
     string CalculationVersion,
-    DateTimeOffset? StatisticsCompletedAt);
+    DateTimeOffset? StatisticsCompletedAt,
+    bool IsStale = false,
+    DateTimeOffset? StaleSince = null,
+    string? StaleReason = null);
 
 public sealed record WeeklyReviewTradeSnapshotModel(
     Guid Id,
@@ -171,7 +182,15 @@ public sealed record WeeklyReviewTradeSnapshotModel(
     decimal NetProfitLoss,
     decimal? RMultiple,
     TraderEmotion? PrimaryEmotion,
-    decimal DurationMinutes);
+    decimal DurationMinutes,
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<string>? Mistakes = null,
+    string? Notes = null,
+    bool NotesTruncated = false,
+    string? JournalExcerpt = null,
+    bool JournalExcerptTruncated = false,
+    string? ClassificationNotes = null,
+    bool ClassificationNotesTruncated = false);
 
 public sealed record WeeklyReviewBreakdownModel(
     Guid Id,

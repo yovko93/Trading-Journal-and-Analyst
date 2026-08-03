@@ -79,6 +79,23 @@ public sealed record AddTradeJournalEntryRequest
     public required string Content { get; init; }
 }
 
+public sealed record UpdateTradeJournalEntryRequest
+{
+    public JournalEntryType EntryType { get; init; }
+    public TraderEmotion Emotion { get; init; }
+    [Range(1, 10)] public int? ConfidenceScore { get; init; }
+    [Range(1, 10)] public int? DisciplineScore { get; init; }
+    [Required, StringLength(8000)] public required string Content { get; init; }
+    [Required]
+    public required string ExpectedConcurrencyToken { get; init; }
+}
+
+public sealed record DeleteTradeJournalEntryRequest
+{
+    [Required]
+    public required string ExpectedConcurrencyToken { get; init; }
+}
+
 public sealed record TradeExecutionResponse(
     Guid Id,
     string? ExternalExecutionId,
@@ -99,7 +116,9 @@ public sealed record TradeJournalEntryResponse(
     int? DisciplineScore,
     string Content,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool IsDeleted = false,
+    DateTimeOffset? DeletedAt = null);
 
 public sealed record TradeResponse(
     Guid Id,
@@ -132,4 +151,15 @@ public sealed record TradeResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<TradeExecutionResponse> Executions,
-    IReadOnlyList<TradeJournalEntryResponse> JournalEntries);
+    IReadOnlyList<TradeJournalEntryResponse> JournalEntries,
+    TradeReviewStatus ReviewStatus = TradeReviewStatus.Unreviewed,
+    DateTimeOffset? ReviewedAt = null,
+    DateTimeOffset? FrozenAt = null,
+    DateTimeOffset? ClassificationUpdatedAt = null,
+    string ConcurrencyToken = "",
+    Guid? TradingSetupId = null,
+    string? ClassificationNotes = null,
+    IReadOnlyList<TradeTagResponse>? Tags = null,
+    IReadOnlyList<AssignedTradeMistakeResponse>? Mistakes = null,
+    int AffectedReviewCount = 0,
+    int StaleReviewCount = 0);

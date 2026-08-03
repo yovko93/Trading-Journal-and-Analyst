@@ -159,6 +159,14 @@ public sealed class TradingCoachApiClient(
         TradeStatus? status,
         int page,
         int pageSize,
+        Guid? tradingSetupId = null,
+        TradingSession? session = null,
+        TradeReviewStatus? reviewStatus = null,
+        bool? followedTradingPlan = null,
+        Guid? tradingMistakeId = null,
+        Guid? tagId = null,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
         CancellationToken cancellationToken = default)
     {
         var query = new List<string> { $"page={page}", $"pageSize={pageSize}" };
@@ -176,6 +184,14 @@ public sealed class TradingCoachApiClient(
         {
             query.Add($"status={status}");
         }
+        if (tradingSetupId is not null) query.Add($"tradingSetupId={tradingSetupId:D}");
+        if (session is not null) query.Add($"session={session}");
+        if (reviewStatus is not null) query.Add($"reviewStatus={reviewStatus}");
+        if (followedTradingPlan is not null) query.Add($"followedTradingPlan={followedTradingPlan.ToString()!.ToLowerInvariant()}");
+        if (tradingMistakeId is not null) query.Add($"tradingMistakeId={tradingMistakeId:D}");
+        if (tagId is not null) query.Add($"tagId={tagId:D}");
+        if (from is not null) query.Add($"from={Uri.EscapeDataString(from.Value.ToString("O"))}");
+        if (to is not null) query.Add($"to={Uri.EscapeDataString(to.Value.ToString("O"))}");
 
         return GetAuthorizedAsync<PagedResponse<TradeResponse>>(
             $"/api/trades?{string.Join('&', query)}",
@@ -184,6 +200,77 @@ public sealed class TradingCoachApiClient(
 
     public Task<TradeResponse> GetTradeAsync(Guid tradeId, CancellationToken cancellationToken = default) =>
         GetAuthorizedAsync<TradeResponse>($"/api/trades/{tradeId:D}", cancellationToken);
+
+    public Task<TradeClassificationResponse> GetTradeClassificationAsync(Guid tradeId, CancellationToken token = default) =>
+        GetAuthorizedAsync<TradeClassificationResponse>($"/api/trades/{tradeId:D}/classification", token);
+
+    public Task<TradeClassificationResponse> UpdateTradeClassificationAsync(Guid tradeId,
+        UpdateTradeClassificationRequest request, CancellationToken token = default) =>
+        PutAuthorizedAsync<UpdateTradeClassificationRequest, TradeClassificationResponse>(
+            $"/api/trades/{tradeId:D}/classification", request, token);
+
+    public Task<TradeClassificationResponse> FreezeTradeAsync(Guid tradeId, FreezeTradeRequest request,
+        CancellationToken token = default) => PostAuthorizedAsync<FreezeTradeRequest, TradeClassificationResponse>(
+            $"/api/trades/{tradeId:D}/freeze", request, token);
+
+    public Task<TradeClassificationResponse> UnfreezeTradeAsync(Guid tradeId, UnfreezeTradeRequest request,
+        CancellationToken token = default) => PostAuthorizedAsync<UnfreezeTradeRequest, TradeClassificationResponse>(
+            $"/api/trades/{tradeId:D}/unfreeze", request, token);
+
+    public Task<IReadOnlyList<TradeAuditEntryResponse>> GetTradeAuditAsync(Guid tradeId,
+        CancellationToken token = default) => GetAuthorizedAsync<IReadOnlyList<TradeAuditEntryResponse>>(
+            $"/api/trades/{tradeId:D}/audit?pageSize=100", token);
+
+    public Task<TradeJournalEntryResponse> AddTradeJournalEntryAsync(Guid tradeId,
+        AddTradeJournalEntryRequest request, CancellationToken token = default) =>
+        PostAuthorizedAsync<AddTradeJournalEntryRequest, TradeJournalEntryResponse>(
+            $"/api/trades/{tradeId:D}/journal-entries", request, token);
+    public Task<TradeJournalEntryResponse> UpdateTradeJournalEntryAsync(Guid tradeId, Guid entryId,
+        UpdateTradeJournalEntryRequest request, CancellationToken token = default) =>
+        PutAuthorizedAsync<UpdateTradeJournalEntryRequest, TradeJournalEntryResponse>(
+            $"/api/trades/{tradeId:D}/journal-entries/{entryId:D}", request, token);
+    public async Task DeleteTradeJournalEntryAsync(Guid tradeId, Guid entryId,
+        DeleteTradeJournalEntryRequest request, CancellationToken token = default)
+    {
+        using var response = await SendAuthorizedAsync(() => new(HttpMethod.Delete,
+            $"/api/trades/{tradeId:D}/journal-entries/{entryId:D}")
+        { Content = JsonContent.Create(request, options: JsonOptions) }, true, token);
+        await EnsureSuccessAsync(response, token);
+    }
+    public Task<TradeClassificationResponse> CorrectTradeAsync(Guid tradeId,
+        CorrectTradeMetadataRequest request, CancellationToken token = default) =>
+        PostAuthorizedAsync<CorrectTradeMetadataRequest, TradeClassificationResponse>(
+            $"/api/trades/{tradeId:D}/corrections", request, token);
+
+    public Task<IReadOnlyList<TradingSetupResponse>> GetTradingSetupsAsync(bool includeArchived = false,
+        CancellationToken token = default) => GetAuthorizedAsync<IReadOnlyList<TradingSetupResponse>>(
+            $"/api/trading-setups?includeArchived={includeArchived.ToString().ToLowerInvariant()}", token);
+    public Task<TradingSetupResponse> CreateTradingSetupAsync(SaveTradingSetupRequest request, CancellationToken token = default) =>
+        PostAuthorizedAsync<SaveTradingSetupRequest, TradingSetupResponse>("/api/trading-setups", request, token);
+    public Task<TradingSetupResponse> UpdateTradingSetupAsync(Guid id, SaveTradingSetupRequest request, CancellationToken token = default) =>
+        PutAuthorizedAsync<SaveTradingSetupRequest, TradingSetupResponse>($"/api/trading-setups/{id:D}", request, token);
+    public Task<TradingSetupResponse> SetTradingSetupArchivedAsync(Guid id, bool archived, CancellationToken token = default) =>
+        PostAuthorizedAsync<object, TradingSetupResponse>($"/api/trading-setups/{id:D}/{(archived ? "archive" : "reactivate")}", new { }, token);
+
+    public Task<IReadOnlyList<TradingMistakeResponse>> GetTradingMistakesAsync(bool includeArchived = false,
+        CancellationToken token = default) => GetAuthorizedAsync<IReadOnlyList<TradingMistakeResponse>>(
+            $"/api/trading-mistakes?includeArchived={includeArchived.ToString().ToLowerInvariant()}", token);
+    public Task<TradingMistakeResponse> CreateTradingMistakeAsync(SaveTradingMistakeRequest request, CancellationToken token = default) =>
+        PostAuthorizedAsync<SaveTradingMistakeRequest, TradingMistakeResponse>("/api/trading-mistakes", request, token);
+    public Task<TradingMistakeResponse> UpdateTradingMistakeAsync(Guid id, SaveTradingMistakeRequest request, CancellationToken token = default) =>
+        PutAuthorizedAsync<SaveTradingMistakeRequest, TradingMistakeResponse>($"/api/trading-mistakes/{id:D}", request, token);
+    public Task<TradingMistakeResponse> SetTradingMistakeArchivedAsync(Guid id, bool archived, CancellationToken token = default) =>
+        PostAuthorizedAsync<object, TradingMistakeResponse>($"/api/trading-mistakes/{id:D}/{(archived ? "archive" : "reactivate")}", new { }, token);
+
+    public Task<IReadOnlyList<TradeTagResponse>> GetTagsAsync(bool includeArchived = false,
+        CancellationToken token = default) => GetAuthorizedAsync<IReadOnlyList<TradeTagResponse>>(
+            $"/api/tags?includeArchived={includeArchived.ToString().ToLowerInvariant()}", token);
+    public Task<TradeTagResponse> CreateTagAsync(SaveTagRequest request, CancellationToken token = default) =>
+        PostAuthorizedAsync<SaveTagRequest, TradeTagResponse>("/api/tags", request, token);
+    public Task<TradeTagResponse> UpdateTagAsync(Guid id, SaveTagRequest request, CancellationToken token = default) =>
+        PutAuthorizedAsync<SaveTagRequest, TradeTagResponse>($"/api/tags/{id:D}", request, token);
+    public Task<TradeTagResponse> SetTagArchivedAsync(Guid id, bool archived, CancellationToken token = default) =>
+        PostAuthorizedAsync<object, TradeTagResponse>($"/api/tags/{id:D}/{(archived ? "archive" : "reactivate")}", new { }, token);
 
     public Task<WeeklyReviewGenerationResponse> GenerateWeeklyReviewAsync(
         Guid accountId,
@@ -235,6 +322,17 @@ public sealed class TradingCoachApiClient(
             },
             retryAfterRefresh: true,
             cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadRequiredAsync<TResponse>(response, cancellationToken);
+    }
+
+    private async Task<TResponse> PutAuthorizedAsync<TRequest, TResponse>(
+        string path, TRequest body, CancellationToken cancellationToken)
+    {
+        using var response = await SendAuthorizedAsync(() => new(HttpMethod.Put, path)
+        {
+            Content = JsonContent.Create(body, options: JsonOptions),
+        }, retryAfterRefresh: true, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await ReadRequiredAsync<TResponse>(response, cancellationToken);
     }

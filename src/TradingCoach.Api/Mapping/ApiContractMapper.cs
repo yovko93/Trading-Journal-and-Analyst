@@ -29,7 +29,10 @@ internal static class ApiContractMapper
             review.PlanAdherenceRate,
             review.PerformanceScore,
             review.CalculationVersion,
-            review.StatisticsCompletedAt);
+            review.StatisticsCompletedAt,
+            review.IsStale,
+            review.StaleSince,
+            review.StaleReason);
 
     public static WeeklyReviewDetailsResponse Map(WeeklyReviewDetailsModel review) =>
         new(
@@ -78,7 +81,15 @@ internal static class ApiContractMapper
             trade.NetProfitLoss,
             trade.RMultiple,
             trade.PrimaryEmotion is null ? null : (ContractEnums.TraderEmotion)trade.PrimaryEmotion,
-            trade.DurationMinutes);
+            trade.DurationMinutes,
+            trade.Tags,
+            trade.Mistakes,
+            trade.Notes,
+            trade.NotesTruncated,
+            trade.JournalExcerpt,
+            trade.JournalExcerptTruncated,
+            trade.ClassificationNotes,
+            trade.ClassificationNotesTruncated);
 
     public static WeeklyReviewBreakdownResponse Map(WeeklyReviewBreakdownModel item) =>
         new(
@@ -169,7 +180,18 @@ internal static class ApiContractMapper
             trade.CreatedAt,
             trade.UpdatedAt,
             trade.Executions.Select(Map).ToArray(),
-            trade.JournalEntries.Select(Map).ToArray());
+            trade.JournalEntries.Select(Map).ToArray(),
+            (ContractEnums.TradeReviewStatus)trade.ReviewStatus,
+            trade.ReviewedAt,
+            trade.FrozenAt,
+            trade.ClassificationUpdatedAt,
+            trade.ConcurrencyToken,
+            trade.TradingSetupId,
+            trade.ClassificationNotes,
+            trade.Tags?.Select(Map).ToArray(),
+            trade.Mistakes?.Select(Map).ToArray(),
+            trade.AffectedReviewCount,
+            trade.StaleReviewCount);
 
     public static TradeExecutionResponse Map(TradeExecutionModel execution) =>
         new(
@@ -193,7 +215,24 @@ internal static class ApiContractMapper
             entry.DisciplineScore,
             entry.Content,
             entry.CreatedAt,
-            entry.UpdatedAt);
+            entry.UpdatedAt,
+            entry.IsDeleted,
+            entry.DeletedAt);
+
+    public static TradeClassificationResponse Map(TradeClassificationModel trade) => new(
+        trade.TradeId, trade.TradingAccountId, (ContractEnums.TradeReviewStatus)trade.ReviewStatus,
+        trade.ReviewedAt, trade.FrozenAt, trade.ClassificationUpdatedAt, trade.ConcurrencyToken,
+        trade.TradingSetupId, trade.SetupName, (ContractEnums.TradingSession)trade.Session,
+        (ContractEnums.MarketBias)trade.HigherTimeframeBias, trade.FollowedTradingPlan,
+        trade.PlannedRiskAmount, trade.InitialStopPrice, trade.PlannedTargetPrice, trade.Notes,
+        trade.ClassificationNotes, trade.Tags.Select(Map).ToArray(), trade.Mistakes.Select(Map).ToArray(),
+        trade.AffectedReviewCount, trade.StaleReviewCount);
+
+    public static TradeTagResponse Map(TradeTagModel value) => new(value.Id, value.Name,
+        value.Description, value.IsActive, value.IsArchived, value.UsageCount);
+
+    public static AssignedTradeMistakeResponse Map(AssignedTradeMistakeModel value) => new(value.Id,
+        value.Name, (ContractEnums.MistakeCategory)value.Category, (ContractEnums.MistakeSeverity)value.Severity, value.Notes);
 
     public static TradeImportResponse Map(TradeImportResult result) =>
         new(

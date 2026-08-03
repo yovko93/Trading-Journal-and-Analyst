@@ -22,6 +22,57 @@ public enum TradeStatus
     Cancelled,
 }
 
+public enum TradeReviewStatus
+{
+    Unreviewed,
+    InReview,
+    Reviewed,
+    Frozen,
+}
+
+public enum MistakeCategory
+{
+    Entry,
+    Exit,
+    RiskManagement,
+    PositionSizing,
+    Timing,
+    PlanViolation,
+    Fomo,
+    RevengeTrading,
+    Overtrading,
+    MovingStop,
+    EarlyExit,
+    LateEntry,
+    MissedConfirmation,
+    TechnicalExecution,
+    Psychology,
+    Other,
+}
+
+public enum MistakeSeverity
+{
+    Low,
+    Medium,
+    High,
+    Critical,
+}
+
+public enum TradeChangeType
+{
+    ClassificationUpdated,
+    SetupChanged,
+    TagsChanged,
+    MistakesChanged,
+    JournalEntryAdded,
+    JournalEntryUpdated,
+    JournalEntryDeleted,
+    ReviewStatusChanged,
+    TradeFrozen,
+    TradeUnfrozen,
+    LogicalMetadataCorrected,
+}
+
 public enum TradingSession
 {
     Unknown,

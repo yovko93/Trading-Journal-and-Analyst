@@ -157,12 +157,18 @@ The canonical SHA-256 input contains, in deterministic trade order:
 - gross P&L, commission, fees, and net P&L
 - planned risk, R, and duration
 - selected emotion, confidence, and discipline
+- ordered tags and mistake assignments
+- bounded trade notes, classification notes, and selected journal excerpt plus truncation flags
 
 Each value is invariantly formatted and length-prefixed; uncontrolled JSON property ordering is not used.
 
 If account, week, zone, version, and hash match a completed review, generation returns the existing review with `recalculated: false`. Changed or force-recalculated inputs are computed in memory first. Inside one transaction, equity points, breakdowns, snapshots, and statistics-engine findings are deleted in dependency order and rebuilt. Manual and future AI findings remain. Database rollback preserves the previous completed snapshot if replacement persistence fails.
 
 If in-memory calculation fails, a safe `Failed` status and generic reason are persisted when practical. A failed recalculation does not delete the prior calculation children; persistence failures during replacement roll back the entire transaction and keep the previous completed database snapshot intact.
+
+## Stale reviews
+
+A calculated review is marked stale only when a source trade already represented by one of its snapshots changes a relevant input and its close time is inside the review's persisted UTC period for the same account. The old snapshots, statistics, equity curve, breakdowns, and findings remain readable. Review lists/details show the timestamp and reason. There is no automatic job: the user must call the existing generation endpoint (or click **Recalculate**) to rebuild calculation-owned children. Successful recalculation clears stale state and updates the hash; audit rows remain untouched.
 
 ## API and UI
 
@@ -174,6 +180,6 @@ The Blazor list defaults to the most recently completed Monday-to-Sunday week in
 
 - generation is manual and synchronous
 - there is no reliable pre-week balance ledger for percentage drawdown
-- imported trades default to unknown session/setup and not-followed plan until an explicit classification workflow exists
-- historical source-trade corrections require manual regeneration
+- imported trades default to unknown session/setup and not-followed plan until the owner classifies them
+- financially significant historical symbol corrections require a future projection-reconciliation workflow
 - no AI provider, prompt, generated summary, scheduler, or background job is present

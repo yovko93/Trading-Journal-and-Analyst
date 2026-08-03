@@ -111,7 +111,25 @@ Executions remain authoritative. Average entry and exit are weighted response va
 - trade list queries include executions in a split query, filter/page in PostgreSQL, and calculate DTO statistics without N+1 calls
 - row and trade page sizes are bounded to 100
 
-The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, and `AddWeeklyStatisticsEngine`.
+The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, and `AddTradeClassificationAndAudit`.
+
+## Trade-classification aggregate and integrity boundary
+
+`ImportedExecution` and its source IDs, hashes, raw normalized row, timestamp, side, quantity, price, commission, and fees remain immutable broker facts. Generated `TradeExecution` rows are a projection of those facts and have no arbitrary update API. Direction, open/close time, weighted prices, quantity, P&L, commission, fees, and execution count remain execution-derived.
+
+`Trade` owns only the safe journal-metadata lifecycle: setup snapshot, session, bias, plan flag, planning prices/risk, notes, tags, mistakes, and review state. It validates review transitions and rejects ordinary mutations while frozen. An explicit GUID metadata version is an EF concurrency token; each user mutation rotates it, while PostgreSQL uses the original value in update predicates. The API exposes only its opaque string representation.
+
+`TradingSetup`, `TradingMistake`, and `Tag` are owned by the authenticated user and use case-insensitive per-user normalized-name uniqueness. They archive instead of deleting historical meaning. `Trade.SetupName` intentionally remains a denormalized display snapshot alongside `TradingSetupId`, so catalog renames do not silently rewrite the journal.
+
+`TradeChangeAudit` is append-only through application APIs. Mutation services serialize controlled, stable field names and relevant before/after values only. They never serialize Identity objects, bearer tokens, raw broker files, or arbitrary request properties. Classification/correction/journal mutation, audit insertion, and weekly stale markers share one database transaction.
+
+The controlled correction boundary accepts only instrument/contract display metadata and a reason. If the proposed root has no known specification or changes USD-per-point behavior, Application rejects it and directs the user to future projection reconciliation. It does not recalculate or mutate broker-derived financial values.
+
+## Weekly invalidation and future AI boundary
+
+Staleness lookup uses trade ID, account ID, persisted UTC review boundaries, calculated status, and an existing snapshot reference. Relevant classification or journal changes set `IsStale`, `StaleSince`, and `StaleReason`; they do not delete calculation children or trigger work. Explicit weekly generation performs the existing atomic replacement and clears stale state only after successful statistics completion.
+
+Weekly input hashing and persisted AI preparation include safe setup/session/bias/plan values, tags, mistake assignments, selected journal metrics, and bounded note/excerpt text with deterministic truncation flags. No provider, prompt, scheduler, or AI execution exists. This keeps a future adapter downstream of a reviewable, privacy-bounded snapshot.
 
 ## Weekly statistics calculation boundary
 

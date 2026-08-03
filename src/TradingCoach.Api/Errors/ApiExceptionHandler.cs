@@ -31,6 +31,14 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 StatusCodes.Status409Conflict,
                 "Duplicate import file",
                 exception.Message),
+            TradeConcurrencyException => (
+                StatusCodes.Status409Conflict,
+                "Trade concurrency conflict",
+                exception.Message),
+            DbUpdateConcurrencyException => (
+                StatusCodes.Status409Conflict,
+                "Trade concurrency conflict",
+                "The trade was changed by another request. Reload it and retry."),
             DbUpdateException => (
                 StatusCodes.Status409Conflict,
                 "Persistence conflict",
@@ -61,6 +69,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         if (exception is DuplicateImportFileException duplicateImport)
         {
             problem.Extensions["existingImportBatchId"] = duplicateImport.ExistingImportBatchId;
+        }
+        if (exception is TradeConcurrencyException or DbUpdateConcurrencyException)
+        {
+            problem.Extensions["code"] = "TRADE_CONCURRENCY_CONFLICT";
         }
 
         await httpContext.Response.WriteAsJsonAsync(
