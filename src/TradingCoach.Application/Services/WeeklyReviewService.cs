@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text;
 using TradingCoach.Application.Abstractions;
 using TradingCoach.Application.Exceptions;
 using TradingCoach.Application.Models;
@@ -129,6 +130,7 @@ internal sealed class WeeklyReviewService(
             }
             else
             {
+                await dbContext.SupersedeWeeklyReviewAiAnalysesAsync(review.Id, clock.UtcNow, cancellationToken);
                 await dbContext.DeleteWeeklyReviewCalculationChildrenAsync(review, cancellationToken);
             }
 
@@ -305,6 +307,7 @@ internal sealed class WeeklyReviewService(
             var (notes, notesTruncated) = Truncate(trade.Notes, 2000);
             var (classificationNotes, classificationNotesTruncated) = Truncate(trade.ClassificationNotes, 2000);
             var (journalExcerpt, journalExcerptTruncated) = Truncate(journalText, 2000);
+            var (setupDescription, setupDescriptionTruncated) = Truncate(trade.TradingSetup?.Description, 2000);
             var duration = (decimal)(trade.ClosedAt.Value - trade.OpenedAt).TotalMinutes;
             var rMultiple = trade.RMultiple
                 ?? (trade.PlannedRiskAmount is > 0m
@@ -346,7 +349,9 @@ internal sealed class WeeklyReviewService(
                 journalExcerpt,
                 journalExcerptTruncated,
                 classificationNotes,
-                classificationNotesTruncated));
+                classificationNotesTruncated,
+                setupDescription,
+                setupDescriptionTruncated));
         }
 
         return (
@@ -399,13 +404,23 @@ internal sealed class WeeklyReviewService(
             input.JournalExcerpt,
             input.JournalExcerptTruncated,
             input.ClassificationNotes,
-            input.ClassificationNotesTruncated);
+            input.ClassificationNotesTruncated,
+            input.SetupDescription,
+            input.SetupDescriptionTruncated);
 
     private static (string? Text, bool Truncated) Truncate(string? value, int maximumLength)
     {
         if (string.IsNullOrWhiteSpace(value)) return (null, false);
         var clean = value.Trim();
-        return clean.Length <= maximumLength ? (clean, false) : (clean[..maximumLength], true);
+        var builder = new StringBuilder(Math.Min(clean.Length, maximumLength));
+        var count = 0;
+        foreach (var rune in clean.EnumerateRunes())
+        {
+            if (count == maximumLength) return (builder.ToString(), true);
+            builder.Append(rune.ToString());
+            count++;
+        }
+        return (builder.ToString(), false);
     }
 
     private WeeklyReviewBreakdown CreateBreakdown(Guid reviewId, WeeklyReviewBreakdownData item) =>
@@ -562,7 +577,9 @@ internal sealed class WeeklyReviewService(
             value.JournalExcerpt,
             value.JournalExcerptTruncated,
             value.ClassificationNotes,
-            value.ClassificationNotesTruncated);
+            value.ClassificationNotesTruncated,
+            value.SetupDescription,
+            value.SetupDescriptionTruncated);
 
     private static WeeklyReviewBreakdownModel Map(WeeklyReviewBreakdown value) =>
         new(

@@ -15,7 +15,7 @@ namespace TradingCoach.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/trading-accounts/{accountId:guid}/weekly-reviews")]
-public sealed class WeeklyReviewsController(IWeeklyReviewService service) : ControllerBase
+public sealed class WeeklyReviewsController(IWeeklyReviewService service, IWeeklyReviewAiService aiService) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType<WeeklyReviewGenerationResponse>(StatusCodes.Status201Created)]
@@ -137,4 +137,84 @@ public sealed class WeeklyReviewsController(IWeeklyReviewService service) : Cont
             ? NotFound(new ProblemDetails { Status = 404, Title = "Weekly review not found" })
             : Ok(findings.Select(ApiContractMapper.Map).ToArray());
     }
+
+    [HttpPost("{reviewId:guid}/ai-input-preview")]
+    public async Task<ActionResult<WeeklyReviewAiInputPreviewResponse>> PreviewAiInput(
+        Guid accountId, Guid reviewId, WeeklyReviewAiRequest request, CancellationToken cancellationToken)
+    {
+        var preview = await aiService.PreviewAsync(accountId, reviewId, Privacy(request), cancellationToken);
+        return preview is null
+            ? NotFound(new ProblemDetails { Status = 404, Title = "Weekly review not found" })
+            : Ok(ApiContractMapper.Map(preview));
+    }
+
+    [HttpPost("{reviewId:guid}/ai-analyses")]
+    public async Task<ActionResult<WeeklyReviewAiQueueResponse>> QueueAiAnalysis(
+        Guid accountId, Guid reviewId, WeeklyReviewAiRequest request, CancellationToken cancellationToken)
+    {
+        var result = await aiService.QueueAsync(new(accountId, reviewId, Privacy(request), request.ForceNewAnalysis),
+            cancellationToken);
+        var statusUrl = Url.ActionLink(nameof(AiAnalysisStatus), values: new
+        {
+            accountId, reviewId, analysisId = result.Analysis.Id,
+        }) ?? $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses/{result.Analysis.Id:D}/status";
+        var response = new WeeklyReviewAiQueueResponse(ApiContractMapper.Map(result.Analysis), result.CreatedNewRun, statusUrl);
+        return result.IsCompletedEquivalent ? Ok(response) : Accepted(statusUrl, response);
+    }
+
+    [HttpGet("{reviewId:guid}/ai-analyses")]
+    public async Task<ActionResult<PagedResponse<WeeklyReviewAiAnalysisSummaryResponse>>> AiAnalysisHistory(
+        Guid accountId, Guid reviewId, [FromQuery] int page = 1, [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await aiService.ListAsync(accountId, reviewId, page, pageSize, cancellationToken);
+        return result is null
+            ? NotFound(new ProblemDetails { Status = 404, Title = "Weekly review not found" })
+            : Ok(new PagedResponse<WeeklyReviewAiAnalysisSummaryResponse>(
+                result.Items.Select(ApiContractMapper.Map).ToArray(), result.Page, result.PageSize, result.TotalCount));
+    }
+
+    [HttpGet("{reviewId:guid}/ai-analyses/{analysisId:guid}")]
+    public async Task<ActionResult<WeeklyReviewAiAnalysisDetailsResponse>> AiAnalysis(
+        Guid accountId, Guid reviewId, Guid analysisId, CancellationToken cancellationToken)
+    {
+        var result = await aiService.GetAsync(accountId, reviewId, analysisId, cancellationToken);
+        return result is null
+            ? NotFound(new ProblemDetails { Status = 404, Title = "AI analysis not found" })
+            : Ok(ApiContractMapper.Map(result));
+    }
+
+    [HttpGet("{reviewId:guid}/ai-analyses/{analysisId:guid}/status")]
+    public async Task<ActionResult<WeeklyReviewAiStatusResponse>> AiAnalysisStatus(
+        Guid accountId, Guid reviewId, Guid analysisId, CancellationToken cancellationToken)
+    {
+        var result = await aiService.GetStatusAsync(accountId, reviewId, analysisId, cancellationToken);
+        return result is null
+            ? NotFound(new ProblemDetails { Status = 404, Title = "AI analysis not found" })
+            : Ok(ApiContractMapper.Map(result));
+    }
+
+    [HttpPost("{reviewId:guid}/ai-analyses/{analysisId:guid}/retry")]
+    public async Task<ActionResult<WeeklyReviewAiAnalysisSummaryResponse>> RetryAiAnalysis(
+        Guid accountId, Guid reviewId, Guid analysisId, CancellationToken cancellationToken)
+    {
+        var result = await aiService.RetryAsync(accountId, reviewId, analysisId, cancellationToken);
+        return result is null
+            ? NotFound(new ProblemDetails { Status = 404, Title = "AI analysis not found" })
+            : Accepted(ApiContractMapper.Map(result));
+    }
+
+    [HttpPost("{reviewId:guid}/ai-analyses/{analysisId:guid}/cancel")]
+    public async Task<ActionResult<WeeklyReviewAiAnalysisSummaryResponse>> CancelAiAnalysis(
+        Guid accountId, Guid reviewId, Guid analysisId, CancellationToken cancellationToken)
+    {
+        var result = await aiService.CancelAsync(accountId, reviewId, analysisId, cancellationToken);
+        return result is null
+            ? NotFound(new ProblemDetails { Status = 404, Title = "AI analysis not found" })
+            : Ok(ApiContractMapper.Map(result));
+    }
+
+    private static WeeklyReviewAiPrivacyOptions Privacy(WeeklyReviewAiRequest request) => new(
+        request.IncludeTradeNotes, request.IncludeJournalExcerpts, request.IncludeSetupDescriptions,
+        request.IncludeMistakeNotes, (TradingCoach.Domain.Enums.WeeklyReviewAiOutputLanguage)request.OutputLanguage);
 }

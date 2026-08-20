@@ -10,6 +10,7 @@ public sealed class WeeklyReview
     private readonly List<WeeklyReviewTradeSnapshot> _tradeSnapshots = [];
     private readonly List<WeeklyReviewBreakdown> _breakdowns = [];
     private readonly List<WeeklyReviewEquityPoint> _equityPoints = [];
+    private readonly List<WeeklyReviewAiAnalysis> _aiAnalyses = [];
 
     private WeeklyReview()
     {
@@ -201,6 +202,8 @@ public sealed class WeeklyReview
     public IReadOnlyCollection<WeeklyReviewBreakdown> Breakdowns => _breakdowns;
 
     public IReadOnlyCollection<WeeklyReviewEquityPoint> EquityPoints => _equityPoints;
+
+    public IReadOnlyCollection<WeeklyReviewAiAnalysis> AiAnalyses => _aiAnalyses;
 
     public void StartStatistics(string calculationVersion, string inputHash)
     {

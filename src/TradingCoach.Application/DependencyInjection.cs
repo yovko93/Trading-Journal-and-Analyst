@@ -14,6 +14,9 @@ public static class DependencyInjection
         services.AddScoped<IExecutionGroupingService, ExecutionGroupingService>();
         services.AddScoped<IWeeklyReviewService, WeeklyReviewService>();
         services.AddScoped<IWeeklyReviewAiInputBuilder, WeeklyReviewAiInputBuilder>();
+        services.AddScoped<IWeeklyReviewAiInputService, WeeklyReviewAiInputService>();
+        services.AddScoped<IWeeklyReviewAiService, WeeklyReviewAiService>();
+        services.AddScoped<IWeeklyReviewAiJobProcessor, WeeklyReviewAiJobProcessor>();
         services.AddScoped<ITradeClassificationService, TradeClassificationService>();
         services.AddScoped<ITradeCorrectionService, TradeCorrectionService>();
         services.AddScoped<IWeeklyReviewStalenessService, WeeklyReviewStalenessService>();
@@ -25,6 +28,8 @@ public static class DependencyInjection
         services.AddSingleton<IWeeklyBreakdownGenerator, WeeklyBreakdownGenerator>();
         services.AddSingleton<IWeeklyPatternDetector, WeeklyPatternDetector>();
         services.AddSingleton<IWeeklyInputHasher, WeeklyInputHasher>();
+        services.AddSingleton<IWeeklyReviewAiOutputValidator, WeeklyReviewAiOutputValidator>();
+        services.AddSingleton<IAiCostEstimator, AiCostEstimator>();
         return services;
     }
 }

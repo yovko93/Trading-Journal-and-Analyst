@@ -35,6 +35,18 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 StatusCodes.Status409Conflict,
                 "Trade concurrency conflict",
                 exception.Message),
+            WeeklyReviewAiRequestException ai when ai.Kind == WeeklyReviewAiRequestErrorKind.ServiceUnavailable => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Weekly AI review unavailable",
+                exception.Message),
+            WeeklyReviewAiRequestException ai when ai.Kind == WeeklyReviewAiRequestErrorKind.Conflict => (
+                StatusCodes.Status409Conflict,
+                "Weekly AI review conflict",
+                exception.Message),
+            WeeklyReviewAiRequestException => (
+                StatusCodes.Status400BadRequest,
+                "Weekly AI review validation failed",
+                exception.Message),
             DbUpdateConcurrencyException => (
                 StatusCodes.Status409Conflict,
                 "Trade concurrency conflict",
@@ -73,6 +85,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         if (exception is TradeConcurrencyException or DbUpdateConcurrencyException)
         {
             problem.Extensions["code"] = "TRADE_CONCURRENCY_CONFLICT";
+        }
+        if (exception is WeeklyReviewAiRequestException aiException)
+        {
+            problem.Extensions["code"] = aiException.ErrorCode;
         }
 
         await httpContext.Response.WriteAsJsonAsync(

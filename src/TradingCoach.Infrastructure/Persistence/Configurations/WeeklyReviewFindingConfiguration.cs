@@ -19,6 +19,11 @@ internal sealed class WeeklyReviewFindingConfiguration : IEntityTypeConfiguratio
         builder.Property(finding => finding.Recommendation).HasMaxLength(4000);
         builder.HasIndex(finding => new { finding.WeeklyReviewId, finding.Severity });
         builder.HasIndex(finding => new { finding.WeeklyReviewId, finding.Source });
+        builder.HasIndex(finding => finding.WeeklyReviewAiAnalysisId);
+        builder.HasOne(finding => finding.WeeklyReviewAiAnalysis)
+            .WithMany()
+            .HasForeignKey(finding => finding.WeeklyReviewAiAnalysisId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(finding => finding.TradeReferences)
             .WithOne(reference => reference.WeeklyReviewFinding)

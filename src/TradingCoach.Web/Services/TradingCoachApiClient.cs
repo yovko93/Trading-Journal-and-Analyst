@@ -298,6 +298,55 @@ public sealed class TradingCoachApiClient(
             $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}",
             cancellationToken);
 
+    public Task<WeeklyReviewAiInputPreviewResponse> PreviewWeeklyReviewAiInputAsync(
+        Guid accountId, Guid reviewId, WeeklyReviewAiRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<WeeklyReviewAiRequest, WeeklyReviewAiInputPreviewResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-input-preview",
+            request, cancellationToken);
+
+    public Task<WeeklyReviewAiQueueResponse> QueueWeeklyReviewAiAnalysisAsync(
+        Guid accountId, Guid reviewId, WeeklyReviewAiRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<WeeklyReviewAiRequest, WeeklyReviewAiQueueResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses",
+            request, cancellationToken);
+
+    public Task<PagedResponse<WeeklyReviewAiAnalysisSummaryResponse>> GetWeeklyReviewAiHistoryAsync(
+        Guid accountId, Guid reviewId, int page = 1, int pageSize = 25,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<PagedResponse<WeeklyReviewAiAnalysisSummaryResponse>>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses?page={page}&pageSize={pageSize}",
+            cancellationToken);
+
+    public Task<WeeklyReviewAiAnalysisDetailsResponse> GetWeeklyReviewAiAnalysisAsync(
+        Guid accountId, Guid reviewId, Guid analysisId,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<WeeklyReviewAiAnalysisDetailsResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses/{analysisId:D}",
+            cancellationToken);
+
+    public Task<WeeklyReviewAiStatusResponse> GetWeeklyReviewAiStatusAsync(
+        Guid accountId, Guid reviewId, Guid analysisId,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<WeeklyReviewAiStatusResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses/{analysisId:D}/status",
+            cancellationToken);
+
+    public Task<WeeklyReviewAiAnalysisSummaryResponse> RetryWeeklyReviewAiAnalysisAsync(
+        Guid accountId, Guid reviewId, Guid analysisId,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, WeeklyReviewAiAnalysisSummaryResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses/{analysisId:D}/retry",
+            new { }, cancellationToken);
+
+    public Task<WeeklyReviewAiAnalysisSummaryResponse> CancelWeeklyReviewAiAnalysisAsync(
+        Guid accountId, Guid reviewId, Guid analysisId,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, WeeklyReviewAiAnalysisSummaryResponse>(
+            $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses/{analysisId:D}/cancel",
+            new { }, cancellationToken);
+
     private HttpClient Client => httpClientFactory.CreateClient("TradingCoach.Api");
 
     private async Task<T> GetAuthorizedAsync<T>(string path, CancellationToken cancellationToken)

@@ -1,0 +1,323 @@
+@implements IAsyncDisposable
+@inject TradingCoachApiClient ApiClient
+@using System.Text.Json
+
+<section class="panel ai-review-panel">
+    <div class="panel-title-row">
+        <div>
+            <p class="eyebrow">Evidence-linked interpretation</p>
+            <h2>AI Review</h2>
+        </div>
+        @if (SelectedAnalysis is not null)
+        {
+            <span class="status @StatusClass(SelectedAnalysis.Summary.Status)">@SelectedAnalysis.Summary.Status</span>
+        }
+    </div>
+
+    <div class="alert ai-notice">
+        AI interpretation may be incorrect. Your persisted deterministic statistics remain authoritative; this review never predicts markets or places trades.
+    </div>
+
+    @if (Review.Summary.IsStale)
+    {
+        <div class="alert warning">This review is stale. Earlier AI output remains available as history, but generation is disabled until you recalculate the deterministic review.</div>
+    }
+
+    @if (ErrorMessage is not null)
+    {
+        <div class="alert error">@ErrorMessage</div>
+    }
+
+    <div class="ai-config-grid">
+        <div>
+            <strong>@Review.Summary.TradeCount</strong>
+            <span class="muted">snapshot trades</span>
+        </div>
+        <label>Output language
+            <select @bind="OutputLanguage" disabled="@Busy">
+                <option value="@WeeklyReviewAiOutputLanguage.English">English</option>
+                <option value="@WeeklyReviewAiOutputLanguage.Bulgarian">Bulgarian</option>
+            </select>
+        </label>
+        <label class="inline-check"><input type="checkbox" @bind="IncludeTradeNotes" disabled="@Busy" /> Trade notes</label>
+        <label class="inline-check"><input type="checkbox" @bind="IncludeJournalExcerpts" disabled="@Busy" /> Journal excerpts</label>
+        <label class="inline-check"><input type="checkbox" @bind="IncludeSetupDescriptions" disabled="@Busy" /> Setup descriptions</label>
+        <label class="inline-check"><input type="checkbox" @bind="IncludeMistakeNotes" disabled="@Busy" /> Mistake notes</label>
+    </div>
+    <p class="muted">Only the selected, bounded fields from this weekly snapshot are sent. Identity data, broker CSV rows, credentials, and account identifiers are excluded.</p>
+
+    <div class="button-row">
+        <button class="secondary" @onclick="PreviewAsync" disabled="@(!CanGenerate || Busy)">@(Previewing ? "Building preview…" : "Preview exact data")</button>
+        <button class="primary" @onclick="GenerateAsync" disabled="@(!CanSubmit)">@(Queueing ? "Queueing…" : "Generate AI Review")</button>
+    </div>
+    <label class="inline-check consent"><input type="checkbox" @bind="SubmissionConfirmed" /> I reviewed the privacy choices and confirm sending this bounded data to the configured AI provider.</label>
+    <label class="inline-check consent"><input type="checkbox" @bind="ForceNewAnalysis" /> Generate a new variation even when an equivalent result exists.</label>
+    @if (ForceNewAnalysis)
+    {
+        <label class="inline-check consent warning-text"><input type="checkbox" @bind="ForceConfirmed" /> I understand output can vary and the previous result will remain in history.</label>
+    }
+
+    @if (Preview is not null)
+    {
+        <div class="ai-preview">
+            <div class="panel-title-row"><h3>Exact provider input</h3><code>@ShortHash(Preview.AiInputHash)</code></div>
+            <div class="metric-grid ai-preview-metrics">
+                <div><strong>@Preview.IncludedTradeCount</strong><span>Trades</span></div>
+                <div><strong>@Preview.IncludedTextFieldCount</strong><span>Text fields</span></div>
+                <div><strong>@Preview.TruncatedFieldCount</strong><span>Truncated</span></div>
+                <div><strong>@Preview.ApproximateUtf8Bytes</strong><span>UTF-8 bytes</span></div>
+            </div>
+            <p class="muted">Model: @Preview.Model · Prompt: @Preview.PromptVersion · Schema: @Preview.OutputSchemaVersion · Language: @Preview.OutputLanguage</p>
+            @if (Preview.ExcludedFields.Count > 0)
+            {
+                <p><strong>Omitted by your choices:</strong> @string.Join(", ", Preview.ExcludedFields)</p>
+            }
+            <details open>
+                <summary>Structured JSON sent as user data</summary>
+                <pre class="json-preview">@PreviewJson</pre>
+            </details>
+        </div>
+    }
+
+    @if (ActiveStatus is not null && IsActive(ActiveStatus.Status))
+    {
+        <div class="ai-run-state">
+            <span class="status processing">@(ActiveStatus.Status == WeeklyReviewAiAnalysisStatus.Pending ? "Queued" : "Processing")</span>
+            <div><strong>@ActiveStatus.SafeProgressMessage</strong><br /><span class="muted">Attempt @ActiveStatus.AttemptCount of @ActiveStatus.MaxAttempts · queued @ActiveStatus.CreatedAt.ToLocalTime().ToString("g")@(ActiveStatus.StartedAt is null ? "" : $" · started {ActiveStatus.StartedAt.Value.ToLocalTime():g}")</span></div>
+            @if (ActiveStatus.CanCancel)
+            {
+                <button class="secondary" @onclick="CancelAsync" disabled="@Busy">Cancel</button>
+            }
+        </div>
+    }
+
+    @if (SelectedAnalysis is not null)
+    {
+        <article class="ai-result">
+            @if (!SelectedAnalysis.Summary.IsCurrent || Review.Summary.IsStale)
+            {
+                <div class="alert warning">This analysis is historical and is based on an older weekly snapshot or generation.</div>
+            }
+            @if (SelectedAnalysis.Summary.Status is WeeklyReviewAiAnalysisStatus.Completed or WeeklyReviewAiAnalysisStatus.Superseded)
+            {
+                <div class="ai-executive">
+                    <span class="status success">@FormatAssessment(SelectedAnalysis.Summary.OverallAssessment)</span>
+                    <h3>Executive review</h3>
+                    <p class="lead">@SelectedAnalysis.Summary.ExecutiveSummary</p>
+                    <p><strong>Main theme:</strong> @SelectedAnalysis.MainTheme</p>
+                </div>
+                <WeeklyReviewAiInsightSection Title="Strengths" Insights="SelectedAnalysis.Strengths" />
+                <WeeklyReviewAiInsightSection Title="Weaknesses" Insights="SelectedAnalysis.Weaknesses" />
+                <WeeklyReviewAiInsightSection Title="Behavioral patterns" Insights="SelectedAnalysis.BehavioralPatterns" Note="Observations from this reviewed sample—not proven causes." />
+                <WeeklyReviewAiInsightSection Title="Rule violations" Insights="SelectedAnalysis.RuleViolations" />
+                <WeeklyReviewAiInsightSection Title="Risk observations" Insights="SelectedAnalysis.RiskObservations" Note="Observed in this sample; not a guaranteed future outcome." />
+
+                @if (SelectedAnalysis.NextWeekPriorities.Count > 0)
+                {
+                    <div class="ai-section"><h3>Next-week priorities</h3>
+                        @foreach (var priority in SelectedAnalysis.NextWeekPriorities.OrderBy(item => item.Priority))
+                        {
+                            <article class="ai-insight">
+                                <div class="priority-number">@priority.Priority</div>
+                                <div><h4>@priority.Title</h4><p><strong>Action:</strong> @priority.Action</p><p>@priority.Rationale</p><p><strong>Success measure:</strong> @priority.SuccessMeasure</p><WeeklyReviewAiEvidenceLinks TradeIds="priority.SupportingTradeIds" /></div>
+                            </article>
+                        }
+                    </div>
+                }
+                @if (SelectedAnalysis.DataLimitations.Count > 0)
+                {
+                    <div class="ai-section"><h3>Data limitations</h3><ul>@foreach (var limitation in SelectedAnalysis.DataLimitations) { <li>@limitation</li> }</ul></div>
+                }
+                <details class="ai-metadata">
+                    <summary>Analysis metadata</summary>
+                    <dl>
+                        <dt>Model</dt><dd>@SelectedAnalysis.Summary.Model</dd><dt>Prompt / schema</dt><dd>@SelectedAnalysis.Summary.PromptVersion / @SelectedAnalysis.Summary.OutputSchemaVersion</dd>
+                        <dt>Generated</dt><dd>@SelectedAnalysis.Summary.CompletedAt?.ToLocalTime().ToString("g")</dd><dt>Tokens</dt><dd>@SelectedAnalysis.InputTokens input · @SelectedAnalysis.CachedInputTokens cached · @SelectedAnalysis.OutputTokens output · @SelectedAnalysis.ReasoningTokens reasoning</dd>
+                        <dt>Estimated cost</dt><dd>@Cost(SelectedAnalysis.Summary)</dd><dt>Semantic repair</dt><dd>@(SelectedAnalysis.WasSemanticRepairUsed ? "Used once" : "Not used")</dd>
+                        <dt>AI input</dt><dd><code>@SelectedAnalysis.Summary.AiInputHash</code></dd><dt>Provider request</dt><dd>@(SelectedAnalysis.ProviderRequestId ?? "Not supplied")</dd>
+                    </dl>
+                </details>
+            }
+            else if (SelectedAnalysis.Summary.Status == WeeklyReviewAiAnalysisStatus.Failed)
+            {
+                <div class="alert error"><strong>AI review failed safely.</strong><br />@(SelectedAnalysis.Summary.SafeFailureReason ?? "The provider could not complete this review.")<br />Attempt @SelectedAnalysis.Summary.AttemptCount.</div>
+                <button class="secondary" @onclick="RetryAsync" disabled="@Busy">Retry</button>
+            }
+            else if (SelectedAnalysis.Summary.Status == WeeklyReviewAiAnalysisStatus.Cancelled)
+            {
+                <div class="empty-state">This queued analysis was cancelled.</div>
+            }
+        </article>
+    }
+
+    <div class="ai-history">
+        <h3>Analysis history</h3>
+        @if (History.Count == 0)
+        {
+            <div class="empty-state">No AI analyses have been generated for this review.</div>
+        }
+        else
+        {
+            <div class="table-wrap"><table><thead><tr><th>Generated</th><th>Status</th><th>Model</th><th>Version</th><th>Snapshot</th><th>Cost</th><th></th></tr></thead>
+                <tbody>@foreach (var item in History)
+                {
+                    <tr><td>@item.CreatedAt.ToLocalTime().ToString("g")<br /><small>Generation @item.Generation</small></td><td><span class="status @StatusClass(item.Status)">@item.Status</span></td><td>@item.Model</td><td>@item.PromptVersion</td><td>@(item.IsCurrent ? "Current" : "Historical")<br /><code>@ShortHash(item.AiInputHash)</code></td><td>@Cost(item)</td><td><button class="link-button" @onclick="() => OpenAsync(item.Id)">Open</button></td></tr>
+                }</tbody></table></div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required WeeklyReviewDetailsResponse Review { get; set; }
+    [Parameter] public Guid AccountId { get; set; }
+
+    private bool IncludeTradeNotes { get; set; } = true;
+    private bool IncludeJournalExcerpts { get; set; } = true;
+    private bool IncludeSetupDescriptions { get; set; }
+    private bool IncludeMistakeNotes { get; set; } = true;
+    private WeeklyReviewAiOutputLanguage OutputLanguage { get; set; } = WeeklyReviewAiOutputLanguage.English;
+    private bool SubmissionConfirmed { get; set; }
+    private bool ForceNewAnalysis { get; set; }
+    private bool ForceConfirmed { get; set; }
+    private bool Previewing { get; set; }
+    private bool Queueing { get; set; }
+    private bool ActionRunning { get; set; }
+    private WeeklyReviewAiInputPreviewResponse? Preview { get; set; }
+    private WeeklyReviewAiAnalysisDetailsResponse? SelectedAnalysis { get; set; }
+    private WeeklyReviewAiStatusResponse? ActiveStatus { get; set; }
+    private IReadOnlyList<WeeklyReviewAiAnalysisSummaryResponse> History { get; set; } = [];
+    private string? ErrorMessage { get; set; }
+    private CancellationTokenSource? PollingCancellation { get; set; }
+
+    private bool Busy => Previewing || Queueing || ActionRunning;
+    private bool CanGenerate => !Review.Summary.IsStale && Review.Summary.Status == WeeklyReviewStatus.StatisticsCompleted && Review.Summary.TradeCount > 0;
+    private bool CanSubmit => CanGenerate && SubmissionConfirmed && (!ForceNewAnalysis || ForceConfirmed) && !Busy;
+    private string PreviewJson => Preview is null ? string.Empty : JsonSerializer.Serialize(Preview.StructuredInput, new JsonSerializerOptions { WriteIndented = true });
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshHistoryAsync();
+        var active = History.FirstOrDefault(item => IsActive(item.Status));
+        var selected = History.FirstOrDefault(item => item.IsCurrent && item.Status == WeeklyReviewAiAnalysisStatus.Completed)
+            ?? History.FirstOrDefault(item => item.Status == WeeklyReviewAiAnalysisStatus.Completed)
+            ?? History.FirstOrDefault();
+        if (selected is not null) await OpenAsync(selected.Id);
+        if (active is not null) StartPolling(active.Id);
+    }
+
+    private WeeklyReviewAiRequest Request(bool force = false) => new()
+    {
+        IncludeTradeNotes = IncludeTradeNotes,
+        IncludeJournalExcerpts = IncludeJournalExcerpts,
+        IncludeSetupDescriptions = IncludeSetupDescriptions,
+        IncludeMistakeNotes = IncludeMistakeNotes,
+        OutputLanguage = OutputLanguage,
+        ForceNewAnalysis = force,
+    };
+
+    private async Task PreviewAsync()
+    {
+        Previewing = true; ErrorMessage = null;
+        try { Preview = await ApiClient.PreviewWeeklyReviewAiInputAsync(AccountId, Review.Summary.Id, Request()); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { Previewing = false; }
+    }
+
+    private async Task GenerateAsync()
+    {
+        Queueing = true; ErrorMessage = null;
+        try
+        {
+            var queued = await ApiClient.QueueWeeklyReviewAiAnalysisAsync(AccountId, Review.Summary.Id, Request(ForceNewAnalysis));
+            await RefreshHistoryAsync();
+            await OpenAsync(queued.Analysis.Id);
+            if (IsActive(queued.Analysis.Status)) StartPolling(queued.Analysis.Id);
+            ForceNewAnalysis = false; ForceConfirmed = false;
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { Queueing = false; }
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        ErrorMessage = null;
+        try
+        {
+            SelectedAnalysis = await ApiClient.GetWeeklyReviewAiAnalysisAsync(AccountId, Review.Summary.Id, id);
+            if (IsActive(SelectedAnalysis.Summary.Status)) StartPolling(id);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+    }
+
+    private async Task RetryAsync()
+    {
+        if (SelectedAnalysis is null) return;
+        ActionRunning = true; ErrorMessage = null;
+        try
+        {
+            var retried = await ApiClient.RetryWeeklyReviewAiAnalysisAsync(AccountId, Review.Summary.Id, SelectedAnalysis.Summary.Id);
+            await RefreshHistoryAsync(); StartPolling(retried.Id);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { ActionRunning = false; }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (ActiveStatus is null) return;
+        ActionRunning = true; ErrorMessage = null;
+        try
+        {
+            await ApiClient.CancelWeeklyReviewAiAnalysisAsync(AccountId, Review.Summary.Id, ActiveStatus.AnalysisId);
+            PollingCancellation?.Cancel(); await RefreshHistoryAsync(); await OpenAsync(ActiveStatus.AnalysisId);
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { ActionRunning = false; }
+    }
+
+    private void StartPolling(Guid analysisId)
+    {
+        PollingCancellation?.Cancel(); PollingCancellation?.Dispose();
+        PollingCancellation = new();
+        _ = PollAsync(analysisId, PollingCancellation.Token);
+    }
+
+    private async Task PollAsync(Guid analysisId, CancellationToken token)
+    {
+        try
+        {
+            for (var poll = 0; poll < 120 && !token.IsCancellationRequested; poll++)
+            {
+                ActiveStatus = await ApiClient.GetWeeklyReviewAiStatusAsync(AccountId, Review.Summary.Id, analysisId, token);
+                await InvokeAsync(StateHasChanged);
+                if (!IsActive(ActiveStatus.Status))
+                {
+                    await RefreshHistoryAsync(token); await OpenAsync(analysisId); return;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(3), token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException)
+        {
+            ErrorMessage = exception.Message; await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RefreshHistoryAsync(CancellationToken token = default)
+    {
+        try { History = (await ApiClient.GetWeeklyReviewAiHistoryAsync(AccountId, Review.Summary.Id, cancellationToken: token)).Items; }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+    }
+
+    private static bool IsActive(WeeklyReviewAiAnalysisStatus status) => status is WeeklyReviewAiAnalysisStatus.Pending or WeeklyReviewAiAnalysisStatus.Running;
+    private static string StatusClass(WeeklyReviewAiAnalysisStatus status) => status switch { WeeklyReviewAiAnalysisStatus.Completed => "success", WeeklyReviewAiAnalysisStatus.Failed => "error", WeeklyReviewAiAnalysisStatus.Pending or WeeklyReviewAiAnalysisStatus.Running => "processing", _ => "warning" };
+    private static string ShortHash(string hash) => hash.Length > 12 ? $"{hash[..12]}…" : hash;
+    private static string FormatAssessment(string? value) => string.IsNullOrWhiteSpace(value) ? "Completed" : value.Replace('_', ' ');
+    private static string Cost(WeeklyReviewAiAnalysisSummaryResponse analysis) => analysis.EstimatedCost is null ? "Not configured" : $"{analysis.EstimatedCost:0.000000} {analysis.CostCurrency}";
+
+    public ValueTask DisposeAsync()
+    {
+        PollingCancellation?.Cancel(); PollingCancellation?.Dispose(); return ValueTask.CompletedTask;
+    }
+}

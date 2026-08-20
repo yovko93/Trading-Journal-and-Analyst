@@ -168,6 +168,45 @@ public interface ITradingCoachDbContext
         WeeklyReview review,
         CancellationToken cancellationToken);
 
+    void AddWeeklyReviewAiAnalysis(WeeklyReviewAiAnalysis analysis, AgentRun run) =>
+        throw new NotSupportedException();
+
+    void AddWeeklyReviewAiFindings(IReadOnlyCollection<WeeklyReviewFinding> findings) =>
+        throw new NotSupportedException();
+
+    Task<WeeklyReviewAiAnalysis?> FindEquivalentWeeklyReviewAiAnalysisAsync(
+        Guid weeklyReviewId, string analysisKey, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<int> GetNextWeeklyReviewAiGenerationAsync(
+        Guid weeklyReviewId, string analysisKey, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<(IReadOnlyList<WeeklyReviewAiAnalysis> Items, int TotalCount)> ListWeeklyReviewAiAnalysesAsync(
+        Guid weeklyReviewId, Guid userId, int page, int pageSize, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<WeeklyReviewAiAnalysis?> FindWeeklyReviewAiAnalysisAsync(
+        Guid tradingAccountId, Guid weeklyReviewId, Guid analysisId, Guid userId, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<WeeklyReviewAiAnalysis?> FindWeeklyReviewAiAnalysisForProcessingAsync(
+        Guid analysisId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<AgentRun?> FindAgentRunAsync(Guid runId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<AgentRun?> ClaimNextWeeklyReviewAgentRunAsync(
+        string leaseOwner, DateTimeOffset now, TimeSpan leaseDuration, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<WeeklyReviewAiAnalysis>> ListCurrentWeeklyReviewAiAnalysesAsync(
+        Guid weeklyReviewId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task SupersedeWeeklyReviewAiAnalysesAsync(
+        Guid weeklyReviewId, DateTimeOffset supersededAt, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

@@ -25,6 +25,8 @@ public sealed class WeeklyInputHasher : IWeeklyInputHasher
             Append(canonical, trade.Session.ToString());
             Append(canonical, trade.HigherTimeframeBias.ToString());
             Append(canonical, trade.SetupName);
+            Append(canonical, trade.SetupDescription);
+            Append(canonical, trade.SetupDescriptionTruncated ? "1" : "0");
             Append(canonical, trade.FollowedTradingPlan ? "1" : "0");
             Append(canonical, Decimal(trade.EnteredQuantity));
             Append(canonical, Decimal(trade.ExitedQuantity));

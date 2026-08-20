@@ -9,7 +9,7 @@ Web/API/Worker -> Infrastructure -> Application -> Domain
           API -> Contracts
 ```
 
-The Domain has no EF, HTTP, Identity, CSV, or hosting dependencies. Application owns use cases and ports. Infrastructure implements Identity persistence, EF Core, PostgreSQL, CsvHelper parsing, symbol normalization, and futures specifications. API and Web remain separately hosted composition roots.
+The Domain has no EF, HTTP, Identity, CSV, OpenAI, or hosting dependencies. Application owns use cases and provider-neutral ports. Infrastructure implements Identity persistence, EF Core, PostgreSQL, CsvHelper parsing, symbol normalization, futures specifications, prompt resources, and the official OpenAI SDK adapter. API, Web, and Worker remain separately hosted composition roots.
 
 ## Identity integration
 
@@ -111,7 +111,7 @@ Executions remain authoritative. Average entry and exit are weighted response va
 - trade list queries include executions in a split query, filter/page in PostgreSQL, and calculate DTO statistics without N+1 calls
 - row and trade page sizes are bounded to 100
 
-The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, and `AddTradeClassificationAndAudit`.
+The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, `AddTradeClassificationAndAudit`, and `AddWeeklyAiReviewAgent`.
 
 ## Trade-classification aggregate and integrity boundary
 
@@ -125,11 +125,11 @@ The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWor
 
 The controlled correction boundary accepts only instrument/contract display metadata and a reason. If the proposed root has no known specification or changes USD-per-point behavior, Application rejects it and directs the user to future projection reconciliation. It does not recalculate or mutate broker-derived financial values.
 
-## Weekly invalidation and future AI boundary
+## Weekly invalidation and AI boundary
 
 Staleness lookup uses trade ID, account ID, persisted UTC review boundaries, calculated status, and an existing snapshot reference. Relevant classification or journal changes set `IsStale`, `StaleSince`, and `StaleReason`; they do not delete calculation children or trigger work. Explicit weekly generation performs the existing atomic replacement and clears stale state only after successful statistics completion.
 
-Weekly input hashing and persisted AI preparation include safe setup/session/bias/plan values, tags, mistake assignments, selected journal metrics, and bounded note/excerpt text with deterministic truncation flags. No provider, prompt, scheduler, or AI execution exists. This keeps a future adapter downstream of a reviewable, privacy-bounded snapshot.
+Weekly input hashing and persisted AI preparation include safe setup/session/bias/plan values, tags, mistake assignments, selected journal metrics, and bounded note/excerpt text with deterministic truncation flags. Provider execution is strictly downstream of a current, completed snapshot. A stale, calculating, failed, hashless, or zero-trade review is rejected before queueing.
 
 ## Weekly statistics calculation boundary
 
@@ -166,9 +166,55 @@ Matching version and hash return the completed review without new children. Chan
 
 An in-memory calculation exception records a safe failed status when the database remains available. Calculation happens before child deletion, so an existing review retains its prior snapshot children; replacement persistence failures are transactionally rolled back.
 
-## Future AI boundary
+## Weekly AI review architecture
 
-`WeeklyReviewAiInput` is an internal, provider-neutral Application model built only from a completed persisted review. It contains safe account metadata, period boundaries, summary metrics, breakdowns, snapshots, deterministic findings, evidence IDs, version, and hash. It contains no email, token, Identity field, or secret. No provider or prompt is implemented.
+The execution path is intentionally one-way:
+
+```text
+immutable executions and owned journal data
+  -> deterministic weekly statistics
+  -> persisted weekly trade snapshots
+  -> bounded WeeklyReviewAiInput
+  -> immutable versioned prompt + strict JSON Schema
+  -> IWeeklyReviewAiProvider
+  -> OpenAI Responses API (Worker only)
+  -> strict deserialization + semantic validation
+  -> immutable AI analysis/findings/evidence
+```
+
+`WeeklyReviewAiInput` and the provider request/result types live in Application and contain no SDK types. Infrastructure's `OpenAiWeeklyReviewAiProvider` is the only OpenAI-specific adapter. It uses the official Responses client, text input, strict JSON Schema text output, `store=false`, no tools, no previous response/conversation state, bounded output tokens, and a client request ID. The Blazor client never calls OpenAI and never receives a provider credential.
+
+The AI is interpretation only. It cannot recalculate P&L, win rate, expectancy, drawdown, or another authoritative metric; change a trade/snapshot; overwrite a statistics-engine finding; predict direction; produce a live entry signal; or place an order. Application semantic validation rejects evidence/safety violations even after the provider's strict shape validation.
+
+### Input privacy and canonical identity
+
+The preview and queue paths call the same input builder. Per-request flags select trade notes, journal excerpts, setup descriptions, and mistake notes; English/Bulgarian output is part of the analysis identity. Text is trimmed and limited per field and globally by Unicode scalar count. Trades and collections have stable ordering. User text remains JSON data between explicit delimiters and is never concatenated into provider instructions.
+
+The weekly input hash identifies deterministic calculation inputs. The distinct `AiInputHash` length-prefix-hashes the review ID/hash/version, prompt/schema versions and content hashes, model, language/privacy flags, and exact bounded JSON. `AnalysisKey` adds the same effective configuration for idempotency. Neither hash contains a secret.
+
+### Durable queue, leases, and retry
+
+The API transaction inserts one `AgentRun` and one `WeeklyReviewAiAnalysis` in `Pending`. The Worker polls only when enabled and atomically claims one eligible PostgreSQL row with `FOR UPDATE SKIP LOCKED`. Claiming increments the bounded attempt count and records owner/acquisition/expiry plus a per-attempt client request ID. A valid lease cannot be stolen; an expired Running lease can be reclaimed. No database transaction remains open during the provider call.
+
+On success, the Worker rechecks lease and weekly-review identity, then commits the completed analysis, token/cost/provider metadata, AI findings, and source-trade references in one transaction. A transient provider category schedules exponential backoff with bounded deterministic jitter while attempts remain. Permanent errors and exhausted attempts become `Failed`. Pending work may be cancelled; explicit retry resets only a failed analysis. Application shutdown cancellation is honored, while an abandoned lease becomes recoverable.
+
+### Prompt, schema, and validation
+
+`weekly-review-v1` prompt assets and `weekly-review-output-v1` JSON Schema are immutable embedded resources. Startup fails for a missing configured version. Every run stores both versions and SHA-256 content hashes. Behavior or contract changes require a new version.
+
+The schema rejects additional properties and constrains statuses, assessments, severities, confidence, evidence syntax, numeric priorities, and array sizes with the current supported strict-schema subset. Application validation applies prose string bounds. Every insight and priority must cite at least one source `TradeId` from `WeeklyReviewTradeSnapshot`; snapshot IDs are never mixed into this contract. Semantic validation checks schema version, evidence membership/uniqueness, required and bounded text, enums, counts, priority ordering, repeated insights, small-sample limitations/confidence, unsupported financial claims, statistical-significance/causation language, profit guarantees/targets, prompt disclosure, and specific future entry instructions.
+
+The first semantically invalid output permits one repair request with the same authoritative input and structured validation errors. Repair has its own client request ID suffix but remains within the same `AgentRun` attempt. A second invalid output is retained only as a safe validation summary on a failed analysis; it never creates findings or a completed raw output.
+
+### Immutability and supersession
+
+Completed `WeeklyReviewAiAnalysis` records retain exact bounded input, validated output, prompt/schema/model identity, privacy flags, provider IDs, timestamps, token usage, estimated cost, and repair state. AI findings use `FindingSource.AiAgent` and point back to their analysis; evidence references use the same source trade IDs supplied to the model. Deterministic and AI findings have separate ownership and replacement rules.
+
+A newly completed generation supersedes the previous current analysis instead of overwriting it. Weekly recalculation marks old current AI output `Superseded` before replacing deterministic calculation children. The analysis, validated JSON, AI findings, and trade evidence remain queryable as history. A new weekly hash allows a new current analysis.
+
+### Scheduler boundary
+
+There is no timer that creates AI jobs. The Worker consumes only explicit, authenticated enqueue requests. A future scheduler should call the existing Application enqueue boundary using persisted user consent/time-zone preferences; it must not contain provider logic or merge a future daily market-analysis agent into this workflow.
 
 ## Security and reliability
 
@@ -183,4 +229,4 @@ An in-memory calculation exception records a safe failed status when the databas
 
 ## Deferred extension points
 
-Safe projection rebuilding, other CSV parsers, broker APIs, market data, AI interpretation, scheduling, screenshots UI, and automatic order execution remain separate future milestones.
+Safe projection rebuilding, other CSV parsers, broker APIs, market data, automatic weekly scheduling/notifications, daily market analysis, screenshot analysis, billing, and automatic order execution remain separate future milestones.

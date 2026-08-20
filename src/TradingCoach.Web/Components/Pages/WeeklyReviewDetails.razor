@@ -101,16 +101,18 @@ else
         }
     </section>
 
+    <WeeklyReviewAi Review="Review" AccountId="AccountId!.Value" />
+
     <section class="panel">
         <h2>Statistics-based findings</h2>
-        @if (Review.Findings.Count == 0)
+        @if (!Review.Findings.Any(finding => finding.Source == FindingSource.StatisticsEngine))
         {
             <div class="empty-state">No deterministic rule crossed its configured sample and materiality thresholds.</div>
         }
         else
         {
             <div class="finding-list">
-                @foreach (var finding in Review.Findings)
+                @foreach (var finding in Review.Findings.Where(finding => finding.Source == FindingSource.StatisticsEngine))
                 {
                     <article class="finding-card">
                         <div class="panel-title-row"><h3>@finding.Title</h3><span class="status">@finding.FindingType · @finding.Severity</span></div>

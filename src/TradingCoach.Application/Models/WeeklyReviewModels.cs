@@ -62,7 +62,9 @@ public sealed record WeeklyTradeInput(
     string? JournalExcerpt = null,
     bool JournalExcerptTruncated = false,
     string? ClassificationNotes = null,
-    bool ClassificationNotesTruncated = false);
+    bool ClassificationNotesTruncated = false,
+    string? SetupDescription = null,
+    bool SetupDescriptionTruncated = false);
 
 public sealed record WeeklyStatisticsContext(
     TimeZoneInfo TimeZone,
@@ -190,7 +192,9 @@ public sealed record WeeklyReviewTradeSnapshotModel(
     string? JournalExcerpt = null,
     bool JournalExcerptTruncated = false,
     string? ClassificationNotes = null,
-    bool ClassificationNotesTruncated = false);
+    bool ClassificationNotesTruncated = false,
+    string? SetupDescription = null,
+    bool SetupDescriptionTruncated = false);
 
 public sealed record WeeklyReviewBreakdownModel(
     Guid Id,

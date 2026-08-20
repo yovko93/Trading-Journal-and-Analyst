@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
+using TradingCoach.Application.Abstractions;
 using TradingCoach.Infrastructure.Persistence;
 
 namespace TradingCoach.IntegrationTests;
@@ -33,14 +36,42 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
     public HttpClient CreateApiClient()
     {
-        _apiFactory ??= new WebApplicationFactory<Program>()
+        _apiFactory ??= CreateApiFactory();
+        return _apiFactory.CreateClient();
+    }
+
+    public WebApplicationFactory<Program> CreateApiFactory(
+        bool aiEnabled = false,
+        IWeeklyReviewAiProvider? aiProvider = null,
+        IClock? clock = null) =>
+        new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Testing");
                 builder.UseSetting("ConnectionStrings:TradingCoach", _container.GetConnectionString());
+                builder.UseSetting("OpenAI:Enabled", aiEnabled.ToString());
+                builder.UseSetting("OpenAI:WeeklyReview:Model", "test-model");
+                builder.UseSetting("OpenAI:WeeklyReview:PollIntervalSeconds", "1");
+                builder.UseSetting("OpenAI:WeeklyReview:LeaseDurationSeconds", "30");
+                builder.UseSetting("OpenAI:WeeklyReview:MaxJobAttempts", "3");
+                builder.UseSetting("OpenAI:PricingVersion", "test-pricing-v1");
+                builder.UseSetting("OpenAI:Pricing:test-model:InputPerMillionUsd", "2.0");
+                builder.UseSetting("OpenAI:Pricing:test-model:CachedInputPerMillionUsd", "0.5");
+                builder.UseSetting("OpenAI:Pricing:test-model:OutputPerMillionUsd", "10.0");
+                builder.ConfigureServices(services =>
+                {
+                    if (aiProvider is not null)
+                    {
+                        services.RemoveAll<IWeeklyReviewAiProvider>();
+                        services.AddSingleton(aiProvider);
+                    }
+                    if (clock is not null)
+                    {
+                        services.RemoveAll<IClock>();
+                        services.AddSingleton(clock);
+                    }
+                });
             });
-        return _apiFactory.CreateClient();
-    }
 
     public async Task InitializeAsync()
     {

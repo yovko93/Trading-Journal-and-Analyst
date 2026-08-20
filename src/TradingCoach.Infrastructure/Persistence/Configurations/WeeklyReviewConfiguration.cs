@@ -80,10 +80,15 @@ internal sealed class WeeklyReviewConfiguration : IEntityTypeConfiguration<Weekl
             .WithOne(point => point.WeeklyReview)
             .HasForeignKey(point => point.WeeklyReviewId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(review => review.AiAnalyses)
+            .WithOne(analysis => analysis.WeeklyReview)
+            .HasForeignKey(analysis => analysis.WeeklyReviewId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(review => review.Findings).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(review => review.TradeSnapshots).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(review => review.Breakdowns).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(review => review.EquityPoints).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(review => review.AiAnalyses).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     private static void Money<TProperty>(

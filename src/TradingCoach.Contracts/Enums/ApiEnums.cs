@@ -203,3 +203,9 @@ public enum FindingSource
     AiAgent,
     Manual,
 }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WeeklyReviewAiAnalysisStatus { Pending, Running, Completed, Failed, Cancelled, Superseded }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WeeklyReviewAiOutputLanguage { English, Bulgarian }

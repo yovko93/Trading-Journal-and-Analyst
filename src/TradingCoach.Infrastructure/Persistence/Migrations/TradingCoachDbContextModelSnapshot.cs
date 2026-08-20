@@ -197,22 +197,57 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("agent_type");
 
+                    b.Property<string>("AnalysisKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("analysis_key");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<int?>("CachedInputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("cached_input_tokens");
+
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("client_request_id");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
+
+                    b.Property<string>("CostCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("cost_currency");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("ErrorCategory")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_category");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("error_message");
 
                     b.Property<decimal?>("EstimatedCost")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
                         .HasColumnName("estimated_cost");
 
                     b.Property<string>("InputHash")
@@ -224,25 +259,80 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("input_tokens");
 
+                    b.Property<bool>("IsTransientFailure")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_transient_failure");
+
+                    b.Property<DateTimeOffset?>("LeaseAcquiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_acquired_at");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("lease_owner");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
                     b.Property<string>("Model")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("model");
 
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("OutputSchemaVersion")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("output_schema_version");
+
                     b.Property<int?>("OutputTokens")
                         .HasColumnType("integer")
                         .HasColumnName("output_tokens");
+
+                    b.Property<string>("PricingVersion")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("pricing_version");
 
                     b.Property<string>("PromptVersion")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("prompt_version");
 
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ProviderRequestId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("provider_request_id");
+
+                    b.Property<string>("ProviderResponseId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("provider_response_id");
+
+                    b.Property<int?>("ReasoningTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("reasoning_tokens");
+
                     b.Property<Guid?>("RelatedEntityId")
                         .HasColumnType("uuid")
                         .HasColumnName("related_entity_id");
 
-                    b.Property<DateTimeOffset>("StartedAt")
+                    b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
@@ -252,16 +342,48 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(24)")
                         .HasColumnName("status");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("WeeklyReviewAiAnalysisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_ai_analysis_id");
+
                     b.HasKey("Id")
                         .HasName("pk_agent_runs");
+
+                    b.HasIndex("AnalysisKey")
+                        .HasDatabaseName("ix_agent_runs_analysis_key");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_agent_runs_created_at");
+
+                    b.HasIndex("LeaseExpiresAt")
+                        .HasDatabaseName("ix_agent_runs_lease_expires_at");
 
                     b.HasIndex("RelatedEntityId")
                         .HasDatabaseName("ix_agent_runs_related_entity_id");
 
+                    b.HasIndex("WeeklyReviewAiAnalysisId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agent_runs_weekly_review_ai_analysis_id");
+
                     b.HasIndex("AgentType", "CreatedAt")
                         .HasDatabaseName("ix_agent_runs_agent_type_created_at");
 
-                    b.ToTable("agent_runs", (string)null);
+                    b.HasIndex("AgentType", "Status")
+                        .HasDatabaseName("ix_agent_runs_agent_type_status");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_agent_runs_status_next_attempt_at");
+
+                    b.ToTable("agent_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_agent_runs_attempts", "attempt_count >= 0 AND max_attempts > 0 AND attempt_count <= max_attempts");
+
+                            t.HasCheckConstraint("ck_agent_runs_tokens", "(input_tokens IS NULL OR input_tokens >= 0) AND (output_tokens IS NULL OR output_tokens >= 0) AND (cached_input_tokens IS NULL OR cached_input_tokens >= 0) AND (reasoning_tokens IS NULL OR reasoning_tokens >= 0)");
+                        });
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
@@ -1647,6 +1769,227 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAiAnalysis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_run_id");
+
+                    b.Property<string>("AiInputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ai_input_hash");
+
+                    b.Property<string>("AnalysisKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("analysis_key");
+
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCategory")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_category");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ExecutiveSummary")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("executive_summary");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation");
+
+                    b.Property<bool>("IncludedJournalExcerpts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("included_journal_excerpts");
+
+                    b.Property<bool>("IncludedMistakeNotes")
+                        .HasColumnType("boolean")
+                        .HasColumnName("included_mistake_notes");
+
+                    b.Property<bool>("IncludedSetupDescriptions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("included_setup_descriptions");
+
+                    b.Property<bool>("IncludedTradeNotes")
+                        .HasColumnType("boolean")
+                        .HasColumnName("included_trade_notes");
+
+                    b.Property<string>("InputJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("input_json");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_current");
+
+                    b.Property<string>("MainTheme")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("main_theme");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("OutputLanguage")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("output_language");
+
+                    b.Property<string>("OutputSchemaHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("output_schema_hash");
+
+                    b.Property<string>("OutputSchemaVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("output_schema_version");
+
+                    b.Property<string>("OverallAssessment")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("overall_assessment");
+
+                    b.Property<string>("PromptHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("prompt_hash");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ProviderRequestId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("provider_request_id");
+
+                    b.Property<string>("ProviderResponseId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("provider_response_id");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StructuredOutputJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("structured_output_json");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<string>("ValidationSummaryJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("validation_summary_json");
+
+                    b.Property<bool>("WasSemanticRepairUsed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_semantic_repair_used");
+
+                    b.Property<Guid>("WeeklyReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_id");
+
+                    b.Property<string>("WeeklyReviewInputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("weekly_review_input_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weekly_review_ai_analyses");
+
+                    b.HasIndex("AgentRunId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_agent_run_id");
+
+                    b.HasIndex("AiInputHash")
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_ai_input_hash");
+
+                    b.HasIndex("AnalysisKey", "Generation")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_analysis_key_generation");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_status_created_at");
+
+                    b.HasIndex("WeeklyReviewId", "CreatedAt")
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_weekly_review_id_created_at");
+
+                    b.HasIndex("WeeklyReviewId", "IsCurrent")
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_weekly_review_id_is_current");
+
+                    b.HasIndex("WeeklyReviewId", "AiInputHash", "OutputLanguage")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_ai_analyses_weekly_review_id_ai_input_hash_ou")
+                        .HasFilter("is_current = true");
+
+                    b.ToTable("weekly_review_ai_analyses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_weekly_review_ai_analyses_generation", "generation > 0");
+                        });
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewBreakdown", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1865,12 +2208,19 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
+                    b.Property<Guid?>("WeeklyReviewAiAnalysisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_ai_analysis_id");
+
                     b.Property<Guid>("WeeklyReviewId")
                         .HasColumnType("uuid")
                         .HasColumnName("weekly_review_id");
 
                     b.HasKey("Id")
                         .HasName("pk_weekly_review_findings");
+
+                    b.HasIndex("WeeklyReviewAiAnalysisId")
+                        .HasDatabaseName("ix_weekly_review_findings_weekly_review_ai_analysis_id");
 
                     b.HasIndex("WeeklyReviewId", "Severity")
                         .HasDatabaseName("ix_weekly_review_findings_weekly_review_id_severity");
@@ -2050,6 +2400,15 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("session");
+
+                    b.Property<string>("SetupDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("setup_description");
+
+                    b.Property<bool>("SetupDescriptionTruncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("setup_description_truncated");
 
                     b.Property<string>("SetupName")
                         .HasMaxLength(120)
@@ -2484,6 +2843,27 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("TradingAccount");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAiAnalysis", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.AgentRun", "AgentRun")
+                        .WithOne("WeeklyReviewAiAnalysis")
+                        .HasForeignKey("TradingCoach.Domain.Entities.WeeklyReviewAiAnalysis", "AgentRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_ai_analyses_agent_runs_agent_run_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
+                        .WithMany("AiAnalyses")
+                        .HasForeignKey("WeeklyReviewId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_ai_analyses_weekly_reviews_weekly_review_id");
+
+                    b.Navigation("AgentRun");
+
+                    b.Navigation("WeeklyReview");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewBreakdown", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
@@ -2519,6 +2899,12 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewFinding", b =>
                 {
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReviewAiAnalysis", "WeeklyReviewAiAnalysis")
+                        .WithMany()
+                        .HasForeignKey("WeeklyReviewAiAnalysisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_weekly_review_findings_weekly_review_ai_analyses_weekly_rev");
+
                     b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
                         .WithMany("Findings")
                         .HasForeignKey("WeeklyReviewId")
@@ -2527,6 +2913,8 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_weekly_review_findings_weekly_reviews_weekly_review_id");
 
                     b.Navigation("WeeklyReview");
+
+                    b.Navigation("WeeklyReviewAiAnalysis");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewTradeReference", b =>
@@ -2569,6 +2957,11 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trade");
 
                     b.Navigation("WeeklyReview");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.AgentRun", b =>
+                {
+                    b.Navigation("WeeklyReviewAiAnalysis");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
@@ -2628,6 +3021,8 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
+                    b.Navigation("AiAnalyses");
+
                     b.Navigation("Breakdowns");
 
                     b.Navigation("EquityPoints");

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
   <ItemGroup>
+    <ProjectReference Include="..\TradingCoach.Application\TradingCoach.Application.csproj" />
     <ProjectReference Include="..\TradingCoach.Infrastructure\TradingCoach.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>

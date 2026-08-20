@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The official Responses API surface is marked experimental by the current OpenAI .NET SDK. -->
+    <NoWarn>$(NoWarn);OPENAI001</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\TradingCoach.Application\TradingCoach.Application.csproj" />
     <ProjectReference Include="..\TradingCoach.Domain\TradingCoach.Domain.csproj" />
@@ -15,5 +19,10 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="OpenAI" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Ai\Prompts\WeeklyReview\v1\*.md" />
+    <EmbeddedResource Include="Ai\Prompts\WeeklyReview\v1\*.json" />
   </ItemGroup>
 </Project>

@@ -237,3 +237,36 @@ public enum AgentRunStatus
     Failed,
     Cancelled,
 }
+
+public enum WeeklyReviewAiAnalysisStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+    Superseded,
+}
+
+public enum WeeklyReviewAiOutputLanguage
+{
+    English,
+    Bulgarian,
+}
+
+public enum AiProviderFailureCategory
+{
+    ProviderUnavailable,
+    RateLimited,
+    TimedOut,
+    AuthenticationFailed,
+    InsufficientCredits,
+    SpendLimitReached,
+    InvalidConfiguration,
+    InvalidRequest,
+    ModelUnavailable,
+    StructuredOutputInvalid,
+    SemanticValidationFailed,
+    Cancelled,
+    Unknown,
+}

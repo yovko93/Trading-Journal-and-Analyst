@@ -53,6 +53,8 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
 
+    public DbSet<WeeklyReviewAiAnalysis> WeeklyReviewAiAnalyses => Set<WeeklyReviewAiAnalysis>();
+
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
 
     public Task<TradingAccount?> FindTradingAccountAsync(
@@ -475,6 +477,7 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             .Include(trade => trade.JournalEntries)
             .Include(trade => trade.TradeTags).ThenInclude(value => value.Tag)
             .Include(trade => trade.TradeMistakes).ThenInclude(value => value.TradingMistake)
+            .Include(trade => trade.TradingSetup)
             .AsSplitQuery()
             .OrderBy(trade => trade.ClosedAt)
             .ThenBy(trade => trade.OpenedAt)
@@ -524,6 +527,107 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
     public async Task<ITradingCoachTransaction> BeginTransactionAsync(
         CancellationToken cancellationToken) =>
         new EfTradingCoachTransaction(await Database.BeginTransactionAsync(cancellationToken));
+
+    public void AddWeeklyReviewAiAnalysis(WeeklyReviewAiAnalysis analysis, AgentRun run)
+    {
+        AgentRuns.Add(run);
+        WeeklyReviewAiAnalyses.Add(analysis);
+    }
+
+    public void AddWeeklyReviewAiFindings(IReadOnlyCollection<WeeklyReviewFinding> findings) =>
+        WeeklyReviewFindings.AddRange(findings);
+
+    public Task<WeeklyReviewAiAnalysis?> FindEquivalentWeeklyReviewAiAnalysisAsync(
+        Guid weeklyReviewId, string analysisKey, CancellationToken cancellationToken) =>
+        WeeklyReviewAiAnalyses.Include(value => value.AgentRun)
+            .Where(value => value.WeeklyReviewId == weeklyReviewId && value.AnalysisKey == analysisKey
+                && (value.Status == WeeklyReviewAiAnalysisStatus.Pending
+                    || value.Status == WeeklyReviewAiAnalysisStatus.Running
+                    || value.Status == WeeklyReviewAiAnalysisStatus.Completed))
+            .OrderByDescending(value => value.Generation)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<int> GetNextWeeklyReviewAiGenerationAsync(
+        Guid weeklyReviewId, string analysisKey, CancellationToken cancellationToken) =>
+        (await WeeklyReviewAiAnalyses
+            .Where(value => value.WeeklyReviewId == weeklyReviewId && value.AnalysisKey == analysisKey)
+            .Select(value => (int?)value.Generation)
+            .MaxAsync(cancellationToken) ?? 0) + 1;
+
+    public async Task<(IReadOnlyList<WeeklyReviewAiAnalysis> Items, int TotalCount)> ListWeeklyReviewAiAnalysesAsync(
+        Guid weeklyReviewId, Guid userId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = WeeklyReviewAiAnalyses.AsNoTracking().Include(value => value.AgentRun)
+            .Where(value => value.WeeklyReviewId == weeklyReviewId
+                && value.WeeklyReview!.TradingAccount!.UserId == userId);
+        var count = await query.CountAsync(cancellationToken);
+        var items = await query.OrderByDescending(value => value.CreatedAt).ThenByDescending(value => value.Generation)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, count);
+    }
+
+    public Task<WeeklyReviewAiAnalysis?> FindWeeklyReviewAiAnalysisAsync(
+        Guid tradingAccountId, Guid weeklyReviewId, Guid analysisId, Guid userId, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<WeeklyReviewAiAnalysis> query = WeeklyReviewAiAnalyses.Include(value => value.AgentRun);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == analysisId
+            && value.WeeklyReviewId == weeklyReviewId
+            && value.WeeklyReview!.TradingAccountId == tradingAccountId
+            && value.WeeklyReview.TradingAccount!.UserId == userId, cancellationToken);
+    }
+
+    public Task<WeeklyReviewAiAnalysis?> FindWeeklyReviewAiAnalysisForProcessingAsync(
+        Guid analysisId, CancellationToken cancellationToken) =>
+        WeeklyReviewAiAnalyses.Include(value => value.WeeklyReview)
+            .ThenInclude(value => value!.TradeSnapshots)
+            .Include(value => value.AgentRun)
+            .SingleOrDefaultAsync(value => value.Id == analysisId, cancellationToken);
+
+    public Task<AgentRun?> FindAgentRunAsync(Guid runId, CancellationToken cancellationToken) =>
+        AgentRuns.SingleOrDefaultAsync(value => value.Id == runId, cancellationToken);
+
+    public async Task<AgentRun?> ClaimNextWeeklyReviewAgentRunAsync(
+        string leaseOwner, DateTimeOffset now, TimeSpan leaseDuration, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var agentType = AgentType.WeeklyTradingReview.ToString();
+        var pending = AgentRunStatus.Pending.ToString();
+        var running = AgentRunStatus.Running.ToString();
+        var candidate = await AgentRuns
+            .FromSqlInterpolated($@"SELECT * FROM agent_runs
+                WHERE agent_type = {agentType}
+                  AND attempt_count < max_attempts
+                  AND ((status = {pending} AND (next_attempt_at IS NULL OR next_attempt_at <= {now}))
+                    OR (status = {running} AND lease_expires_at <= {now}))
+                ORDER BY COALESCE(next_attempt_at, created_at), created_at
+                FOR UPDATE SKIP LOCKED LIMIT 1")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (candidate is null || !candidate.TryClaim(leaseOwner, now, leaseDuration))
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
+        await SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return candidate;
+    }
+
+    public async Task<IReadOnlyList<WeeklyReviewAiAnalysis>> ListCurrentWeeklyReviewAiAnalysesAsync(
+        Guid weeklyReviewId, CancellationToken cancellationToken) =>
+        await WeeklyReviewAiAnalyses.Where(value => value.WeeklyReviewId == weeklyReviewId && value.IsCurrent)
+            .ToListAsync(cancellationToken);
+
+    public async Task SupersedeWeeklyReviewAiAnalysesAsync(
+        Guid weeklyReviewId, DateTimeOffset supersededAt, CancellationToken cancellationToken)
+    {
+        var values = await WeeklyReviewAiAnalyses
+            .Where(value => value.WeeklyReviewId == weeklyReviewId && value.IsCurrent)
+            .ToListAsync(cancellationToken);
+        foreach (var value in values) value.Supersede(supersededAt);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

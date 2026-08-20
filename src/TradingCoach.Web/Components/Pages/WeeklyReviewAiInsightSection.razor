@@ -1,0 +1,29 @@
+@if (Insights.Count > 0)
+{
+    <div class="ai-section">
+        <h3>@Title</h3>
+        @if (Note is not null)
+        {
+            <p class="muted">@Note</p>
+        }
+        @foreach (var insight in Insights)
+        {
+            <article class="ai-insight">
+                <div>
+                    <h4>@insight.Title</h4>
+                    <p>@insight.Observation</p>
+                    <p><strong>Evidence:</strong> @insight.EvidenceSummary</p>
+                    <p><strong>Coaching step:</strong> @insight.Recommendation</p>
+                    <div class="insight-meta"><span class="status">@insight.Severity</span><span>Confidence: @insight.Confidence</span></div>
+                    <WeeklyReviewAiEvidenceLinks TradeIds="insight.SupportingTradeIds" />
+                </div>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public required string Title { get; set; }
+    [Parameter, EditorRequired] public required IReadOnlyList<WeeklyReviewAiInsightResponse> Insights { get; set; }
+    [Parameter] public string? Note { get; set; }
+}

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using TradingCoach.Contracts.Enums;
+using System.Text.Json;
 
 namespace TradingCoach.Contracts.WeeklyReviews;
 
@@ -136,3 +137,115 @@ public sealed record WeeklyReviewDetailsResponse(
 public sealed record WeeklyReviewGenerationResponse(
     WeeklyReviewDetailsResponse Review,
     bool Recalculated);
+
+public sealed record WeeklyReviewAiRequest
+{
+    public bool IncludeTradeNotes { get; init; } = true;
+    public bool IncludeJournalExcerpts { get; init; } = true;
+    public bool IncludeSetupDescriptions { get; init; }
+    public bool IncludeMistakeNotes { get; init; } = true;
+    public WeeklyReviewAiOutputLanguage OutputLanguage { get; init; } = WeeklyReviewAiOutputLanguage.English;
+    public bool ForceNewAnalysis { get; init; }
+}
+
+public sealed record WeeklyReviewAiInputPreviewResponse(
+    JsonElement StructuredInput,
+    int IncludedTradeCount,
+    int IncludedTextFieldCount,
+    IReadOnlyList<string> ExcludedFields,
+    int TruncatedFieldCount,
+    int ApproximateUtf8Bytes,
+    string AiInputHash,
+    string WeeklyReviewInputHash,
+    string PromptVersion,
+    string PromptHash,
+    string OutputSchemaVersion,
+    string OutputSchemaHash,
+    string Model,
+    WeeklyReviewAiOutputLanguage OutputLanguage);
+
+public sealed record WeeklyReviewAiAnalysisSummaryResponse(
+    Guid Id,
+    Guid WeeklyReviewId,
+    Guid AgentRunId,
+    WeeklyReviewAiAnalysisStatus Status,
+    bool IsCurrent,
+    string? OverallAssessment,
+    string? ExecutiveSummary,
+    string Model,
+    string PromptVersion,
+    string OutputSchemaVersion,
+    WeeklyReviewAiOutputLanguage OutputLanguage,
+    int Generation,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? CompletedAt,
+    int AttemptCount,
+    decimal? EstimatedCost,
+    string CostCurrency,
+    string AiInputHash,
+    string? SafeFailureReason,
+    string? ErrorCode);
+
+public sealed record WeeklyReviewAiQueueResponse(
+    WeeklyReviewAiAnalysisSummaryResponse Analysis,
+    bool CreatedNewRun,
+    string StatusUrl);
+
+public sealed record WeeklyReviewAiInsightResponse(
+    string Title,
+    string Observation,
+    string EvidenceSummary,
+    string Recommendation,
+    string Severity,
+    string Confidence,
+    IReadOnlyList<Guid> SupportingTradeIds);
+
+public sealed record WeeklyReviewAiPriorityResponse(
+    int Priority,
+    string Title,
+    string Action,
+    string Rationale,
+    string SuccessMeasure,
+    IReadOnlyList<Guid> SupportingTradeIds);
+
+public sealed record WeeklyReviewAiAnalysisDetailsResponse(
+    WeeklyReviewAiAnalysisSummaryResponse Summary,
+    string? MainTheme,
+    IReadOnlyList<WeeklyReviewAiInsightResponse> Strengths,
+    IReadOnlyList<WeeklyReviewAiInsightResponse> Weaknesses,
+    IReadOnlyList<WeeklyReviewAiInsightResponse> BehavioralPatterns,
+    IReadOnlyList<WeeklyReviewAiInsightResponse> RuleViolations,
+    IReadOnlyList<WeeklyReviewAiInsightResponse> RiskObservations,
+    IReadOnlyList<WeeklyReviewAiPriorityResponse> NextWeekPriorities,
+    IReadOnlyList<string> DataLimitations,
+    string PromptHash,
+    string OutputSchemaHash,
+    string WeeklyReviewInputHash,
+    int? InputTokens,
+    int? OutputTokens,
+    int? CachedInputTokens,
+    int? ReasoningTokens,
+    bool WasSemanticRepairUsed,
+    string? ProviderResponseId,
+    string? ProviderRequestId,
+    string? ClientRequestId,
+    bool IncludedTradeNotes,
+    bool IncludedJournalExcerpts,
+    bool IncludedSetupDescriptions,
+    bool IncludedMistakeNotes,
+    DateTimeOffset? SupersededAt);
+
+public sealed record WeeklyReviewAiStatusResponse(
+    Guid AnalysisId,
+    WeeklyReviewAiAnalysisStatus Status,
+    int AttemptCount,
+    int MaxAttempts,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? NextAttemptAt,
+    string SafeProgressMessage,
+    string? SafeFailureReason,
+    string? ErrorCode,
+    bool CanRetry,
+    bool CanCancel);

@@ -44,7 +44,9 @@ public sealed class WeeklyReviewTradeSnapshot
         string? journalExcerpt = null,
         bool journalExcerptTruncated = false,
         string? classificationNotes = null,
-        bool classificationNotesTruncated = false)
+        bool classificationNotesTruncated = false,
+        string? setupDescription = null,
+        bool setupDescriptionTruncated = false)
     {
         Id = Guid.NewGuid();
         WeeklyReviewId = Guard.NotEmpty(weeklyReviewId, nameof(weeklyReviewId));
@@ -82,6 +84,8 @@ public sealed class WeeklyReviewTradeSnapshot
         JournalExcerptTruncated = journalExcerptTruncated;
         ClassificationNotes = Guard.Optional(classificationNotes);
         ClassificationNotesTruncated = classificationNotesTruncated;
+        SetupDescription = Guard.Optional(setupDescription);
+        SetupDescriptionTruncated = setupDescriptionTruncated;
     }
 
     public Guid Id { get; private set; }
@@ -122,6 +126,8 @@ public sealed class WeeklyReviewTradeSnapshot
     public bool JournalExcerptTruncated { get; private set; }
     public string? ClassificationNotes { get; private set; }
     public bool ClassificationNotesTruncated { get; private set; }
+    public string? SetupDescription { get; private set; }
+    public bool SetupDescriptionTruncated { get; private set; }
 
     private static decimal Round(decimal value, int decimals) =>
         decimal.Round(value, decimals, MidpointRounding.AwayFromZero);

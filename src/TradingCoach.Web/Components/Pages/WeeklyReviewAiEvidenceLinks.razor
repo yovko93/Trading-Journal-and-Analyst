@@ -1,0 +1,11 @@
+<p class="evidence-links">
+    <strong>Supporting trades:</strong>
+    @foreach (var id in TradeIds)
+    {
+        <a href="/trades/@id">@id.ToString()[..8]</a>
+    }
+</p>
+
+@code {
+    [Parameter, EditorRequired] public required IReadOnlyList<Guid> TradeIds { get; set; }
+}

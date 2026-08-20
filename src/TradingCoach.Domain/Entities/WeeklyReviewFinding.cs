@@ -18,7 +18,8 @@ public sealed class WeeklyReviewFinding
         string title,
         string description,
         string? recommendation,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        Guid? weeklyReviewAiAnalysisId = null)
         : this(
             weeklyReviewId,
             findingType,
@@ -27,7 +28,8 @@ public sealed class WeeklyReviewFinding
             title,
             description,
             recommendation,
-            createdAt)
+            createdAt,
+            weeklyReviewAiAnalysisId)
     {
     }
 
@@ -39,7 +41,8 @@ public sealed class WeeklyReviewFinding
         string title,
         string description,
         string? recommendation,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        Guid? weeklyReviewAiAnalysisId = null)
     {
         Id = Guid.NewGuid();
         WeeklyReviewId = Guard.NotEmpty(weeklyReviewId, nameof(weeklyReviewId));
@@ -50,6 +53,7 @@ public sealed class WeeklyReviewFinding
         Description = Guard.Required(description, nameof(description));
         Recommendation = Guard.Optional(recommendation);
         CreatedAt = Guard.Utc(createdAt);
+        WeeklyReviewAiAnalysisId = weeklyReviewAiAnalysisId;
     }
 
     public Guid Id { get; private set; }
@@ -71,6 +75,10 @@ public sealed class WeeklyReviewFinding
     public string? Recommendation { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public Guid? WeeklyReviewAiAnalysisId { get; private set; }
+
+    public WeeklyReviewAiAnalysis? WeeklyReviewAiAnalysis { get; private set; }
 
     public IReadOnlyCollection<WeeklyReviewTradeReference> TradeReferences => _tradeReferences;
 

@@ -9,6 +9,47 @@ namespace TradingCoach.Api.Mapping;
 
 internal static class ApiContractMapper
 {
+    public static WeeklyReviewAiInputPreviewResponse Map(WeeklyReviewAiInputPreview preview)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(preview.StructuredInputJson);
+        return new(document.RootElement.Clone(), preview.IncludedTradeCount, preview.IncludedTextFieldCount,
+            preview.ExcludedFields, preview.TruncatedFieldCount, preview.ApproximateUtf8Bytes,
+            preview.AiInputHash, preview.WeeklyReviewInputHash, preview.PromptVersion, preview.PromptHash,
+            preview.OutputSchemaVersion, preview.OutputSchemaHash, preview.Model,
+            (ContractEnums.WeeklyReviewAiOutputLanguage)preview.PrivacyOptions.OutputLanguage);
+    }
+
+    public static WeeklyReviewAiAnalysisSummaryResponse Map(WeeklyReviewAiAnalysisSummaryModel value) => new(
+        value.Id, value.WeeklyReviewId, value.AgentRunId,
+        (ContractEnums.WeeklyReviewAiAnalysisStatus)value.Status, value.IsCurrent,
+        value.OverallAssessment, value.ExecutiveSummary, value.Model, value.PromptVersion,
+        value.OutputSchemaVersion, (ContractEnums.WeeklyReviewAiOutputLanguage)value.OutputLanguage,
+        value.Generation, value.CreatedAt, value.StartedAt, value.CompletedAt, value.AttemptCount,
+        value.EstimatedCost, value.CostCurrency, value.AiInputHash, value.SafeFailureReason, value.ErrorCode);
+
+    public static WeeklyReviewAiAnalysisDetailsResponse Map(WeeklyReviewAiAnalysisDetailsModel value) => new(
+        Map(value.Summary), value.MainTheme, value.Strengths.Select(Map).ToArray(),
+        value.Weaknesses.Select(Map).ToArray(), value.BehavioralPatterns.Select(Map).ToArray(),
+        value.RuleViolations.Select(Map).ToArray(), value.RiskObservations.Select(Map).ToArray(),
+        value.NextWeekPriorities.Select(Map).ToArray(), value.DataLimitations, value.PromptHash,
+        value.OutputSchemaHash, value.WeeklyReviewInputHash, value.InputTokens, value.OutputTokens,
+        value.CachedInputTokens, value.ReasoningTokens, value.WasSemanticRepairUsed,
+        value.ProviderResponseId, value.ProviderRequestId, value.ClientRequestId,
+        value.IncludedTradeNotes, value.IncludedJournalExcerpts, value.IncludedSetupDescriptions,
+        value.IncludedMistakeNotes, value.SupersededAt);
+
+    public static WeeklyReviewAiStatusResponse Map(WeeklyReviewAiStatusModel value) => new(
+        value.AnalysisId, (ContractEnums.WeeklyReviewAiAnalysisStatus)value.Status, value.AttemptCount,
+        value.MaxAttempts, value.CreatedAt, value.StartedAt, value.NextAttemptAt,
+        value.SafeProgressMessage, value.SafeFailureReason, value.ErrorCode, value.CanRetry, value.CanCancel);
+
+    private static WeeklyReviewAiInsightResponse Map(WeeklyReviewAiInsight value) => new(
+        value.Title, value.Observation, value.EvidenceSummary, value.Recommendation,
+        value.Severity, value.Confidence, value.SupportingTradeIds);
+
+    private static WeeklyReviewAiPriorityResponse Map(WeeklyReviewAiPriority value) => new(
+        value.Priority, value.Title, value.Action, value.Rationale, value.SuccessMeasure,
+        value.SupportingTradeIds);
     public static WeeklyReviewSummaryResponse Map(WeeklyReviewSummaryModel review) =>
         new(
             review.Id,

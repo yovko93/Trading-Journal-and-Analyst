@@ -34,6 +34,7 @@ internal sealed class WeeklyReviewTradeSnapshotConfiguration
         builder.Property(snapshot => snapshot.Notes).HasMaxLength(2000);
         builder.Property(snapshot => snapshot.JournalExcerpt).HasMaxLength(2000);
         builder.Property(snapshot => snapshot.ClassificationNotes).HasMaxLength(2000);
+        builder.Property(snapshot => snapshot.SetupDescription).HasMaxLength(2000);
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.ClosedAt });
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.Instrument });
         builder.HasIndex(snapshot => new { snapshot.WeeklyReviewId, snapshot.SetupName });

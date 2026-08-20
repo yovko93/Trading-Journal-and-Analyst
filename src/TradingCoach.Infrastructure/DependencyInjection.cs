@@ -5,6 +5,7 @@ using TradingCoach.Application.Abstractions;
 using TradingCoach.Infrastructure.Persistence;
 using TradingCoach.Infrastructure.Importing;
 using TradingCoach.Infrastructure.Time;
+using TradingCoach.Infrastructure.Ai;
 
 namespace TradingCoach.Infrastructure;
 
@@ -29,6 +30,11 @@ public static class DependencyInjection
                 .UseSnakeCaseNamingConvention());
         services.AddScoped<ITradingCoachDbContext>(provider =>
             provider.GetRequiredService<TradingCoachDbContext>());
+        var aiSettings = WeeklyReviewAiSettingsFactory.Create(configuration);
+        services.AddSingleton(aiSettings);
+        services.AddSingleton<IWeeklyReviewAiPromptCatalog>(
+            new WeeklyReviewAiPromptCatalog(aiSettings.PromptVersion, aiSettings.OutputSchemaVersion));
+        services.AddSingleton<IWeeklyReviewAiProvider, OpenAiWeeklyReviewAiProvider>();
 
         return services;
     }

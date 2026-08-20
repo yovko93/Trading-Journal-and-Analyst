@@ -1,6 +1,6 @@
 # TradingCoach
 
-TradingCoach is a .NET 10 modular monolith for an authenticated futures trading journal. It imports Tradovate and Topstep CSV files into immutable broker facts, deterministically projects fills into logical trades, and creates reproducible weekly realized-performance snapshots with objective statistics-based findings.
+TradingCoach is a .NET 10 modular monolith for an authenticated futures trading journal. It imports Tradovate and Topstep CSV files into immutable broker facts, deterministically projects fills into logical trades, creates reproducible weekly realized-performance snapshots, and can queue an evidence-linked AI interpretation of a completed review.
 
 ## Current milestone
 
@@ -19,8 +19,12 @@ Implemented:
 - safe trade classification with reusable setups, tags, mistake definitions, journal editing, review/freeze lifecycle, and controlled logical corrections
 - explicit optimistic concurrency, append-only trade audit history, and weekly-review stale/recalculation workflow
 - PostgreSQL migrations and automated tests, including real PostgreSQL Testcontainers tests
+- exact, privacy-controlled weekly AI input preview with deterministic bounds and hashing
+- a durable `AgentRun` queue processed by `TradingCoach.Worker` with leases, bounded retries, and explicit cancellation
+- the official OpenAI .NET SDK Responses API with `store=false`, no tools, strict versioned Structured Outputs, semantic validation, and one repair attempt
+- immutable AI analysis history, source-trade evidence links, token/cost metadata, English/Bulgarian output, and a complete Blazor AI Review workflow
 
-AI, market data, broker APIs, scheduled jobs, and automatic execution remain intentionally out of scope.
+Automatic scheduling, market analysis/signals, market data, broker APIs, screenshots, tool calling, and automatic execution remain intentionally out of scope.
 
 ## Architecture
 
@@ -33,13 +37,13 @@ Web/API/Worker -> Infrastructure -> Application -> Domain
 
 - `TradingCoach.Domain`: entities, enums, and invariants
 - `TradingCoach.Application`: use cases, ownership boundary, parser/grouping ports, deterministic grouping, and calculations
-- `TradingCoach.Infrastructure`: EF Core/PostgreSQL, Identity stores, CsvHelper parser, symbol normalization, and contract specifications
+- `TradingCoach.Infrastructure`: EF Core/PostgreSQL, Identity stores, CSV parsers, symbol normalization, contract specifications, versioned prompt assets, and the OpenAI adapter
 - `TradingCoach.Contracts`: transport-only API request and response models
 - `TradingCoach.Api`: bearer authentication, authorization, upload limits, Problem Details, health, and HTTP endpoints
 - `TradingCoach.Web`: separate interactive Blazor server app that calls the API
-- `TradingCoach.Worker`: idle extension host; no scheduled work runs in this milestone
+- `TradingCoach.Worker`: polling host for the durable weekly AI-review queue; it is idle when AI is disabled and does not schedule jobs
 
-See [docs/architecture.md](docs/architecture.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
+See [docs/architecture.md](docs/architecture.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
 
 ## Prerequisites
 
@@ -69,6 +73,7 @@ The migrations are:
 2. `AddIdentityAndBrokerImportWorkflow`
 3. `AddWeeklyStatisticsEngine`
 4. `AddTradeClassificationAndAudit`
+5. `AddWeeklyAiReviewAgent`
 
 The second migration adds Identity foreign keys to existing ownership fields. To preserve milestone-one rows, it creates locked placeholder Identity principals for any legacy synthetic owner IDs before adding the constraints. These placeholders have no username, email, or password and cannot log in; existing rows remain intact but inaccessible until a future explicit ownership-reassignment workflow. No database reset is required.
 
@@ -331,7 +336,71 @@ The statistics engine produces evidence-linked observations for setup performanc
 
 Each review stores `weekly-statistics-v1`, a SHA-256 hash of explicitly ordered snapshot inputs, immutable per-trade values, warnings, breakdowns, equity points, and finding references. An unchanged request returns the existing review. Changed inputs are calculated first, then calculation-owned children are replaced atomically; manual and future AI findings are preserved.
 
-When an included source trade changes an input used by snapshots, breakdowns, statistics, or future AI preparation, the calculated review is marked `IsStale` with a timestamp and safe reason. Its existing snapshot is retained and displayed as out of date. No background recalculation occurs. The existing generation endpoint recalculates only when the user explicitly requests it; success replaces calculation-owned children, changes the input hash when relevant, and clears stale state. AI preparation now includes bounded deterministic tags, mistake assignments, trade notes, classification notes, and a selected journal excerpt with explicit truncation flags; no AI call exists.
+When an included source trade changes an input used by snapshots, breakdowns, statistics, or AI preparation, the calculated review is marked `IsStale` with a timestamp and safe reason. Its existing snapshot and AI history are retained and displayed as out of date. No background recalculation occurs. The existing generation endpoint recalculates only when the user explicitly requests it; success replaces calculation-owned children, changes the input hash when relevant, clears stale state, and supersedes the previous current AI analysis without deleting it.
+
+## Weekly AI review
+
+AI interpretation is downstream of deterministic weekly statistics. The provider cannot modify trades, snapshots, metrics, or statistics-engine findings. Every insight and next-week priority must cite a source `TradeId` present in the persisted weekly snapshot, and the application validates those IDs before completing an analysis.
+
+### Enable locally
+
+OpenAI is disabled by default. Enable it for the API so owned users can queue work, but provide the secret only to the Worker process. In separate PowerShell terminals:
+
+```powershell
+# API terminal: no OpenAI secret
+$env:OpenAI__Enabled = "true"
+dotnet run --project src/TradingCoach.Api --launch-profile http
+
+# Worker terminal: server-side secret only
+$env:OpenAI__Enabled = "true"
+$env:OpenAI__ApiKey = "<development secret>"
+dotnet run --project src/TradingCoach.Worker
+
+# Web terminal
+dotnet run --project src/TradingCoach.Web --launch-profile http
+```
+
+Optional `OpenAI__ProjectId` and `OpenAI__OrganizationId` values also belong only in the Worker environment. Never place them in Blazor configuration. The configured model defaults to `gpt-5.6-terra`; production should prefer a tested pinned model snapshot when one is available. The model, reasoning effort, maximum output tokens, prompt/schema versions, polling, lease, retry limits, text bounds, and pricing are configuration-driven. `store=false` is enforced in code.
+
+Cost remains `null` until model pricing is explicitly configured. For example, set `OpenAI__PricingVersion` and the three `OpenAI__Pricing__<model>__InputPerMillionUsd`, `CachedInputPerMillionUsd`, and `OutputPerMillionUsd` values from your approved pricing source; do not assume README values remain current.
+
+### Preview and queue by API
+
+```powershell
+$aiOptions = @{
+    includeTradeNotes = $true
+    includeJournalExcerpts = $true
+    includeSetupDescriptions = $false
+    includeMistakeNotes = $true
+    outputLanguage = "English" # or Bulgarian
+    forceNewAnalysis = $false
+} | ConvertTo-Json
+
+$base = "$api/api/trading-accounts/$($account.id)/weekly-reviews/$($review.review.summary.id)"
+$preview = Invoke-RestMethod -Method Post -Uri "$base/ai-input-preview" `
+  -Headers $headers -ContentType "application/json" -Body $aiOptions
+$queued = Invoke-RestMethod -Method Post -Uri "$base/ai-analyses" `
+  -Headers $headers -ContentType "application/json" -Body $aiOptions
+Invoke-RestMethod -Uri "$base/ai-analyses/$($queued.analysis.id)/status" -Headers $headers
+```
+
+The preview returns the exact bounded JSON, included/truncated counts, omitted fields, byte size, model and versions, and the AI/weekly hashes. It excludes Identity fields, secrets, bearer tokens, raw CSV, raw imported-row JSON, and external broker account identifiers.
+
+Queue lifecycle endpoints:
+
+```text
+POST /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-input-preview
+POST /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-analyses
+GET  /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-analyses?page=1&pageSize=25
+GET  /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-analyses/{analysisId}
+GET  /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-analyses/{analysisId}/status
+POST /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-analyses/{analysisId}/retry
+POST /api/trading-accounts/{accountId}/weekly-reviews/{reviewId}/ai-analyses/{analysisId}/cancel
+```
+
+Equivalent completed input returns `200` without another provider call; new or active work returns `202`. A forced generation is explicit, preserves earlier output, and may vary. Pending jobs can be cancelled; only failed jobs can be retried. Transient failures use bounded exponential backoff with deterministic jitter, while permanent failures stop. The Blazor weekly-review details page provides confirmation, exact preview, bounded status polling without fake percentages, evidence-linked results, retry/cancel controls, metadata, and history.
+
+The output uses strict `weekly-review-output-v1` JSON Schema with no additional properties. The application then validates enums, non-empty text, bounded collections, valid/unique evidence, ordered priorities, small-sample limits, repeated insights, market-entry signals, profit guarantees/targets, significance claims, prompt disclosure, and unsupported authoritative monetary claims. One same-run semantic repair is allowed; a second invalid result fails without creating findings.
 
 ## Authorization behavior
 
@@ -346,7 +415,9 @@ $env:DOCKER_API_VERSION = "1.43" # only for older Docker Engine versions
 dotnet test TradingCoach.sln --configuration Release --no-build --no-restore
 ```
 
-The suite contains 158 tests: 24 domain, 93 application/parser/calculation, and 41 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory.
+The suite contains 206 tests: 29 domain, 129 application/parser/calculation/provider-contract, and 48 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI.
+
+An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` and `OPENAI_LIVE_SMOKE_TEST=true`; see [docs/weekly-ai-review.md](docs/weekly-ai-review.md). It sends synthetic data only and is inert during ordinary test execution.
 
 ## Current limitations
 
@@ -354,11 +425,13 @@ The suite contains 158 tests: 24 domain, 93 application/parser/calculation, and 
 - uploaded CSV files are not retained after parsing; normalized raw row JSON is retained
 - Tradovate and Topstep are the only implemented broker CSV parsers
 - no broker REST/WebSocket synchronization
-- weekly reviews must be generated manually; there is no scheduler or background queue
+- weekly reviews and AI requests must be created manually; there is no scheduler or notification delivery
 - drawdown percentage is null until a trustworthy pre-week balance baseline exists
-- no screenshots UI, AI, market data, scheduled jobs, billing, or automatic execution
+- no screenshot analysis, market data/signals, provider tools, billing, or automatic execution
+- no hard cancellation of an already-running provider call from the UI; application shutdown cancellation is supported and an expired lease is recoverable
+- AI cost is only an estimate and remains unavailable until pricing is explicitly configured
 - no execution-projection reconciliation; financially significant instrument corrections are rejected
 
 ## Recommended next milestone
 
-Add an explicit imported-execution projection reconciliation workflow for approved historical symbol corrections. It should rebuild projections from immutable broker facts, preview financial differences, preserve audit evidence, and require deliberate user confirmation before replacing generated executions.
+Add opt-in weekly scheduling and operational queue observability. Keep scheduling upstream of the existing durable enqueue boundary, add user time-zone/consent preferences and notifications, expose lease/retry health metrics, and retain the same immutable prompt/schema and evidence-validation contracts. Daily market analysis should remain a separate future agent and must not be mixed into the coaching review.
