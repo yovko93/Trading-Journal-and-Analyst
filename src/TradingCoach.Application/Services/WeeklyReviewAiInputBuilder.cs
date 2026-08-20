@@ -20,7 +20,21 @@ internal sealed class WeeklyReviewAiInputBuilder(IWeeklyReviewService weeklyRevi
             return null;
         }
 
-        return new(
+        return Map(review);
+    }
+
+    public async Task<WeeklyReviewAiInput?> BuildForUserAsync(
+        Guid userId,
+        Guid tradingAccountId,
+        Guid weeklyReviewId,
+        CancellationToken cancellationToken)
+    {
+        var review = await weeklyReviewService.GetForUserAsync(
+            userId, tradingAccountId, weeklyReviewId, cancellationToken);
+        return review is null ? null : Map(review);
+    }
+
+    private static WeeklyReviewAiInput Map(WeeklyReviewDetailsModel review) => new(
             review.Summary.TradingAccountId,
             review.Summary.AccountName,
             review.Summary.Currency,
@@ -35,5 +49,4 @@ internal sealed class WeeklyReviewAiInputBuilder(IWeeklyReviewService weeklyRevi
             review.Findings.Where(finding => finding.Source == FindingSource.StatisticsEngine).ToArray(),
             review.Summary.CalculationVersion,
             review.InputHash);
-    }
 }

@@ -55,6 +55,13 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
 
     public DbSet<WeeklyReviewAiAnalysis> WeeklyReviewAiAnalyses => Set<WeeklyReviewAiAnalysis>();
 
+    public DbSet<WeeklyReviewAutomationSettings> WeeklyReviewAutomationSettings => Set<WeeklyReviewAutomationSettings>();
+    public DbSet<WeeklyReviewAutomationAccount> WeeklyReviewAutomationAccounts => Set<WeeklyReviewAutomationAccount>();
+    public DbSet<WeeklyAutomationRun> WeeklyAutomationRuns => Set<WeeklyAutomationRun>();
+    public DbSet<ScheduledJob> ScheduledJobs => Set<ScheduledJob>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
+
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
 
     public Task<TradingAccount?> FindTradingAccountAsync(
@@ -629,6 +636,182 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
         foreach (var value in values) value.Supersede(supersededAt);
     }
 
+    public void AddWeeklyReviewAutomationSettings(WeeklyReviewAutomationSettings settings) =>
+        WeeklyReviewAutomationSettings.Add(settings);
+
+    public Task<WeeklyReviewAutomationSettings?> FindWeeklyReviewAutomationSettingsAsync(
+        Guid userId, bool tracking, CancellationToken cancellationToken)
+    {
+        IQueryable<WeeklyReviewAutomationSettings> query = WeeklyReviewAutomationSettings
+            .Include(value => value.Accounts).ThenInclude(value => value.TradingAccount);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.UserId == userId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<WeeklyReviewAutomationSettings>> ListEnabledWeeklyReviewAutomationSettingsAsync(
+        CancellationToken cancellationToken) => await WeeklyReviewAutomationSettings
+            .Include(value => value.Accounts).ThenInclude(value => value.TradingAccount)
+            .Where(value => value.IsEnabled).OrderBy(value => value.UserId).ToListAsync(cancellationToken);
+
+    public void AddWeeklyAutomationRun(WeeklyAutomationRun run) => WeeklyAutomationRuns.Add(run);
+    public void AddScheduledJob(ScheduledJob job) => ScheduledJobs.Add(job);
+
+    public async Task<bool> TryAddWeeklyAutomationOccurrenceAsync(WeeklyAutomationRun run, ScheduledJob job,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        WeeklyAutomationRuns.Add(run);
+        ScheduledJobs.Add(job);
+        try
+        {
+            await SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            Entry(run).State = EntityState.Detached;
+            Entry(job).State = EntityState.Detached;
+            return false;
+        }
+    }
+
+    public Task<bool> ScheduledJobExistsAsync(string scheduleKey, CancellationToken cancellationToken) =>
+        ScheduledJobs.AnyAsync(value => value.ScheduleKey == scheduleKey, cancellationToken);
+
+    public async Task<ScheduledJob?> ClaimNextScheduledJobAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var pending = ScheduledJobStatus.Pending.ToString();
+        var running = ScheduledJobStatus.Running.ToString();
+        var candidate = await ScheduledJobs.FromSqlInterpolated($@"SELECT * FROM scheduled_jobs
+            WHERE attempt_count < max_attempts
+              AND scheduled_for <= {now}
+              AND ((status = {pending} AND (next_attempt_at IS NULL OR next_attempt_at <= {now}))
+                OR (status = {running} AND lease_expires_at <= {now}))
+            ORDER BY COALESCE(next_attempt_at, scheduled_for), created_at
+            FOR UPDATE SKIP LOCKED LIMIT 1").SingleOrDefaultAsync(cancellationToken);
+        if (candidate is null || !candidate.TryClaim(leaseOwner, now, leaseDuration))
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+        await SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return candidate;
+    }
+
+    public Task<ScheduledJob?> FindScheduledJobAsync(Guid jobId, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<ScheduledJob> query = ScheduledJobs;
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == jobId, cancellationToken);
+    }
+
+    public Task<WeeklyAutomationRun?> FindWeeklyAutomationRunForProcessingAsync(
+        Guid runId, CancellationToken cancellationToken) => WeeklyAutomationRuns
+            .Include(value => value.TradingAccount).SingleOrDefaultAsync(value => value.Id == runId, cancellationToken);
+
+    public Task<WeeklyAutomationRun?> FindWeeklyAutomationRunAsync(Guid runId, Guid userId, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<WeeklyAutomationRun> query = WeeklyAutomationRuns.Include(value => value.TradingAccount);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == runId && value.UserId == userId, cancellationToken);
+    }
+
+    public Task<WeeklyAutomationRun?> FindWeeklyAutomationRunByAnalysisAsync(
+        Guid analysisId, CancellationToken cancellationToken) => WeeklyAutomationRuns
+            .Include(value => value.TradingAccount)
+            .SingleOrDefaultAsync(value => value.WeeklyReviewAiAnalysisId == analysisId, cancellationToken);
+
+    public async Task<(IReadOnlyList<WeeklyAutomationRun> Items, int TotalCount)> ListWeeklyAutomationRunsAsync(
+        Guid userId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = WeeklyAutomationRuns.AsNoTracking().Include(value => value.TradingAccount)
+            .Where(value => value.UserId == userId);
+        var count = await query.CountAsync(cancellationToken);
+        var items = await query.OrderByDescending(value => value.ScheduledFor)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, count);
+    }
+
+    public Task<int> CountAutomaticAiAnalysesAsync(Guid userId, DateTimeOffset from, DateTimeOffset endExclusive,
+        CancellationToken cancellationToken) => WeeklyAutomationRuns.CountAsync(value => value.UserId == userId
+            && value.WeeklyReviewAiAnalysisId != null && value.StartedAt >= from && value.StartedAt < endExclusive,
+            cancellationToken);
+
+    public async Task<(decimal KnownCost, int CostedCount, int CompletedCount)> GetAiCostTotalsAsync(
+        Guid userId, DateTimeOffset from, DateTimeOffset endExclusive, CancellationToken cancellationToken)
+    {
+        var values = await WeeklyReviewAiAnalyses.AsNoTracking().Where(value =>
+                value.WeeklyReview!.TradingAccount!.UserId == userId
+                && value.CreatedAt >= from && value.CreatedAt < endExclusive
+                && value.Status == WeeklyReviewAiAnalysisStatus.Completed)
+            .Select(value => value.AgentRun!.EstimatedCost).ToListAsync(cancellationToken);
+        return (values.Where(value => value is not null).Sum(value => value!.Value),
+            values.Count(value => value is not null), values.Count);
+    }
+
+    public async Task<IReadOnlyList<WeeklyReviewAiAnalysis>> ListWeeklyReviewAiAnalysesForUserAsync(
+        Guid userId, DateTimeOffset from, DateTimeOffset endExclusive, CancellationToken cancellationToken) =>
+        await WeeklyReviewAiAnalyses.AsNoTracking().Include(value => value.AgentRun)
+            .Where(value => value.WeeklyReview!.TradingAccount!.UserId == userId
+                && value.CreatedAt >= from && value.CreatedAt < endExclusive)
+            .OrderBy(value => value.CreatedAt).ToListAsync(cancellationToken);
+
+    public void AddUserNotification(UserNotification notification) => UserNotifications.Add(notification);
+    public void AddNotificationDelivery(NotificationDelivery delivery) => NotificationDeliveries.Add(delivery);
+
+    public async Task<(IReadOnlyList<UserNotification> Items, int TotalCount)> ListUserNotificationsAsync(
+        Guid userId, int page, int pageSize, bool? isRead, NotificationType? type,
+        DateTimeOffset? from, DateTimeOffset? toInclusive, CancellationToken cancellationToken)
+    {
+        var query = UserNotifications.AsNoTracking().Where(value => value.UserId == userId);
+        if (isRead is not null) query = query.Where(value => value.IsRead == isRead);
+        if (type is not null) query = query.Where(value => value.Type == type);
+        if (from is not null) query = query.Where(value => value.CreatedAt >= from);
+        if (toInclusive is not null) query = query.Where(value => value.CreatedAt <= toInclusive);
+        var count = await query.CountAsync(cancellationToken);
+        var items = await query.OrderByDescending(value => value.CreatedAt).ThenByDescending(value => value.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, count);
+    }
+
+    public Task<int> CountUnreadNotificationsAsync(Guid userId, CancellationToken cancellationToken) =>
+        UserNotifications.CountAsync(value => value.UserId == userId && !value.IsRead, cancellationToken);
+
+    public Task<UserNotification?> FindUserNotificationAsync(Guid id, Guid userId, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<UserNotification> query = UserNotifications;
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id && value.UserId == userId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UserNotification>> ListUnreadNotificationsAsync(Guid userId,
+        CancellationToken cancellationToken) => await UserNotifications
+            .Where(value => value.UserId == userId && !value.IsRead).ToListAsync(cancellationToken);
+
+    public Task<NotificationDelivery?> FindNotificationDeliveryAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<NotificationDelivery> query = NotificationDeliveries.Include(value => value.UserNotification);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+    }
+
+    public Task<string?> FindUserEmailAsync(Guid userId, CancellationToken cancellationToken) =>
+        Users.Where(value => value.Id == userId).Select(value => value.Email).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> UserNotificationExistsAsync(Guid userId, NotificationType type,
+        Guid? automationRunId, CancellationToken cancellationToken) => UserNotifications.AnyAsync(value =>
+            value.UserId == userId && value.Type == type && value.RelatedAutomationRunId == automationRunId,
+            cancellationToken);
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -670,6 +853,18 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             .HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(trade => trade.ReviewedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<WeeklyReviewAutomationSettings>()
+            .HasOne<ApplicationUser>().WithOne().HasForeignKey<WeeklyReviewAutomationSettings>(value => value.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<WeeklyAutomationRun>()
+            .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<ScheduledJob>()
+            .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<UserNotification>()
+            .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

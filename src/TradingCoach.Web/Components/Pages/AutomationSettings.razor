@@ -1,0 +1,173 @@
+@page "/settings/automation"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Weekly Automation | TradingCoach</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <h1>Weekly automation</h1>
+        <p class="muted">Generate the previous completed Monday–Sunday review on your schedule.</p>
+    </div>
+    <a href="/settings/automation/history">Run history</a>
+</div>
+
+@if (ErrorMessage is not null) { <div class="alert error">@ErrorMessage</div> }
+@if (SuccessMessage is not null) { <div class="alert success">@SuccessMessage</div> }
+
+@if (IsLoading)
+{
+    <section class="panel"><p class="muted">Loading automation settings…</p></section>
+}
+else
+{
+    <section class="panel">
+        <div class="panel-title-row">
+            <div><h2>Schedule</h2><small>Automation is disabled until you explicitly enable it.</small></div>
+            <label class="toggle-check"><input type="checkbox" @bind="IsEnabled" /> Enabled</label>
+        </div>
+        <div class="form-row three automation-form-row">
+            <label>Time zone<input maxlength="120" @bind="TimeZoneId" /><small>IANA identifier, for example America/New_York.</small></label>
+            <label>Run day<select @bind="RunDay">@foreach (var day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@day</option> }</select></label>
+            <label>Local run time<input type="time" @bind="RunTimeLocal" /></label>
+        </div>
+        @if (NextRun is not null)
+        {
+            <div class="schedule-preview">
+                <strong>Next run: @NextRun.ScheduledForUtc.ToLocalTime().ToString("f")</strong>
+                <span>Configured local time: @NextRun.LocalDateTime.ToString("ddd, MMM d, yyyy HH:mm") · Review week @NextRun.WeekStartDate.ToString("MMM d")–@NextRun.WeekEndDate.ToString("MMM d")</span>
+                @if (NextRun.WasInvalidLocalTimeAdjusted) { <small>DST gap adjusted to the first valid local time.</small> }
+                @if (NextRun.WasAmbiguousLocalTime) { <small>Ambiguous DST time uses the earlier occurrence.</small> }
+            </div>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Trading accounts</h2>
+        <p class="muted">Each selected active account gets an independent weekly run.</p>
+        <div class="selection-grid">
+            @foreach (var account in Accounts.Where(value => value.IsActive))
+            {
+                <label class="selection-card">
+                    <input type="checkbox" checked="@SelectedAccountIds.Contains(account.Id)" @onchange="args => ToggleAccount(account.Id, args)" />
+                    <span><strong>@account.Name</strong><small>@account.Broker · @account.Currency</small></span>
+                </label>
+            }
+        </div>
+        @if (!Accounts.Any(value => value.IsActive)) { <div class="empty-state">Create an active trading account before enabling automation.</div> }
+    </section>
+
+    <section class="panel">
+        <h2>Review and AI</h2>
+        <div class="selection-grid">
+            <label class="selection-card"><input type="checkbox" @bind="GenerateStatistics" disabled /><span><strong>Deterministic statistics</strong><small>Always required when automation is enabled.</small></span></label>
+            <label class="selection-card"><input type="checkbox" @bind="GenerateAiAnalysis" /><span><strong>AI interpretation</strong><small>Queued only after current statistics and only for weeks with trades.</small></span></label>
+        </div>
+        <div class="form-row three automation-form-row">
+            <label>AI output language<select @bind="AiOutputLanguage">@foreach (var language in Enum.GetValues<WeeklyReviewAiOutputLanguage>()) { <option value="@language">@language</option> }</select></label>
+            <label>Daily automatic AI limit<input type="number" min="1" max="20" @bind="MaxAutomaticAiAnalysesPerDay" /></label>
+            <label>Monthly budget (USD)<input type="number" min="0.01" step="0.01" @bind="MonthlyAiBudgetUsd" disabled="@(!MonthlyAiBudgetEnabled)" /></label>
+        </div>
+        <label class="inline-check"><input type="checkbox" @bind="MonthlyAiBudgetEnabled" /> Enforce monthly AI budget when approved pricing is available</label>
+        <h3 class="section-label">AI privacy inputs</h3>
+        <div class="selection-grid compact-selection">
+            <label class="inline-check"><input type="checkbox" @bind="IncludeTradeNotes" /> Trade notes</label>
+            <label class="inline-check"><input type="checkbox" @bind="IncludeJournalExcerpts" /> Journal excerpts</label>
+            <label class="inline-check"><input type="checkbox" @bind="IncludeSetupDescriptions" /> Setup descriptions</label>
+            <label class="inline-check"><input type="checkbox" @bind="IncludeMistakeNotes" /> Mistake notes</label>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Notifications</h2>
+        <div class="selection-grid compact-selection">
+            <label class="inline-check"><input type="checkbox" @bind="SendInAppNotification" /> In-app notifications</label>
+            <label class="inline-check"><input type="checkbox" @bind="SendEmailNotification" /> Email notifications</label>
+        </div>
+        <small>Email delivery also requires a server-side provider to be enabled; no provider secrets are exposed here.</small>
+        <div class="button-row">
+            <button class="primary" type="button" @onclick="SaveAsync" disabled="@IsSaving">@(IsSaving ? "Saving…" : "Save settings")</button>
+            <a href="/settings/ai-usage">View AI usage</a>
+        </div>
+    </section>
+}
+
+@code {
+    private List<TradingAccountResponse> Accounts { get; set; } = [];
+    private HashSet<Guid> SelectedAccountIds { get; } = [];
+    private WeeklyScheduleOccurrenceResponse? NextRun { get; set; }
+    private bool IsEnabled { get; set; }
+    private string TimeZoneId { get; set; } = "America/New_York";
+    private DayOfWeek RunDay { get; set; } = DayOfWeek.Monday;
+    private TimeOnly RunTimeLocal { get; set; } = new(8, 0);
+    private bool GenerateStatistics { get; set; } = true;
+    private bool GenerateAiAnalysis { get; set; } = true;
+    private WeeklyReviewAiOutputLanguage AiOutputLanguage { get; set; } = WeeklyReviewAiOutputLanguage.Bulgarian;
+    private bool IncludeTradeNotes { get; set; }
+    private bool IncludeJournalExcerpts { get; set; }
+    private bool IncludeSetupDescriptions { get; set; }
+    private bool IncludeMistakeNotes { get; set; }
+    private bool SendInAppNotification { get; set; }
+    private bool SendEmailNotification { get; set; }
+    private bool MonthlyAiBudgetEnabled { get; set; }
+    private decimal? MonthlyAiBudgetUsd { get; set; }
+    private int MaxAutomaticAiAnalysesPerDay { get; set; } = 3;
+    private bool IsLoading { get; set; } = true;
+    private bool IsSaving { get; set; }
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Accounts = (await ApiClient.GetAccountsAsync()).ToList();
+            Apply(await ApiClient.GetWeeklyAutomationSettingsAsync());
+            NextRun = await ApiClient.GetNextWeeklyAutomationRunAsync();
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { IsLoading = false; }
+    }
+
+    private void Apply(WeeklyAutomationSettingsResponse value)
+    {
+        IsEnabled = value.IsEnabled; TimeZoneId = value.TimeZoneId; RunDay = value.RunDay;
+        RunTimeLocal = value.RunTimeLocal; GenerateStatistics = value.GenerateStatistics;
+        GenerateAiAnalysis = value.GenerateAiAnalysis; AiOutputLanguage = value.AiOutputLanguage;
+        IncludeTradeNotes = value.IncludeTradeNotes; IncludeJournalExcerpts = value.IncludeJournalExcerpts;
+        IncludeSetupDescriptions = value.IncludeSetupDescriptions; IncludeMistakeNotes = value.IncludeMistakeNotes;
+        SendInAppNotification = value.SendInAppNotification; SendEmailNotification = value.SendEmailNotification;
+        MonthlyAiBudgetEnabled = value.MonthlyAiBudgetEnabled; MonthlyAiBudgetUsd = value.MonthlyAiBudgetUsd;
+        MaxAutomaticAiAnalysesPerDay = value.MaxAutomaticAiAnalysesPerDay;
+        SelectedAccountIds.Clear(); foreach (var id in value.TradingAccountIds) SelectedAccountIds.Add(id);
+    }
+
+    private void ToggleAccount(Guid id, ChangeEventArgs args)
+    {
+        if (args.Value is true) SelectedAccountIds.Add(id); else SelectedAccountIds.Remove(id);
+    }
+
+    private async Task SaveAsync()
+    {
+        IsSaving = true; ErrorMessage = null; SuccessMessage = null;
+        try
+        {
+            var request = new UpdateWeeklyAutomationSettingsRequest
+            {
+                IsEnabled = IsEnabled, TimeZoneId = TimeZoneId, RunDay = RunDay, RunTimeLocal = RunTimeLocal,
+                GenerateStatistics = GenerateStatistics, GenerateAiAnalysis = GenerateAiAnalysis,
+                AiOutputLanguage = AiOutputLanguage, IncludeTradeNotes = IncludeTradeNotes,
+                IncludeJournalExcerpts = IncludeJournalExcerpts, IncludeSetupDescriptions = IncludeSetupDescriptions,
+                IncludeMistakeNotes = IncludeMistakeNotes, SendInAppNotification = SendInAppNotification,
+                SendEmailNotification = SendEmailNotification, MonthlyAiBudgetEnabled = MonthlyAiBudgetEnabled,
+                MonthlyAiBudgetUsd = MonthlyAiBudgetUsd, MaxAutomaticAiAnalysesPerDay = MaxAutomaticAiAnalysesPerDay,
+                TradingAccountIds = SelectedAccountIds.Order().ToArray(),
+            };
+            Apply(await ApiClient.UpdateWeeklyAutomationSettingsAsync(request));
+            NextRun = await ApiClient.GetNextWeeklyAutomationRunAsync();
+            SuccessMessage = IsEnabled ? "Weekly automation is enabled and saved." : "Automation settings were saved; scheduling remains disabled.";
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { IsSaving = false; }
+    }
+}

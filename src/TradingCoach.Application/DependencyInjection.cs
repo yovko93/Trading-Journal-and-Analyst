@@ -17,6 +17,14 @@ public static class DependencyInjection
         services.AddScoped<IWeeklyReviewAiInputService, WeeklyReviewAiInputService>();
         services.AddScoped<IWeeklyReviewAiService, WeeklyReviewAiService>();
         services.AddScoped<IWeeklyReviewAiJobProcessor, WeeklyReviewAiJobProcessor>();
+        services.AddScoped<IWeeklyAutomationService, WeeklyAutomationService>();
+        services.AddScoped<IWeeklyAutomationScheduler, WeeklyAutomationScheduler>();
+        services.AddScoped<IScheduledJobProcessor, ScheduledJobProcessor>();
+        services.AddScoped<IWeeklyAutomationCompletionService, WeeklyAutomationCompletionService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<INotificationOrchestrator, NotificationOrchestrator>();
+        services.AddScoped<INotificationDeliveryService, NotificationDeliveryService>();
+        services.AddScoped<IAiOperationsTelemetryService, AiOperationsTelemetryService>();
         services.AddScoped<ITradeClassificationService, TradeClassificationService>();
         services.AddScoped<ITradeCorrectionService, TradeCorrectionService>();
         services.AddScoped<IWeeklyReviewStalenessService, WeeklyReviewStalenessService>();
@@ -30,6 +38,7 @@ public static class DependencyInjection
         services.AddSingleton<IWeeklyInputHasher, WeeklyInputHasher>();
         services.AddSingleton<IWeeklyReviewAiOutputValidator, WeeklyReviewAiOutputValidator>();
         services.AddSingleton<IAiCostEstimator, AiCostEstimator>();
+        services.AddSingleton<IWeeklyScheduleCalculator, WeeklyScheduleCalculator>();
         return services;
     }
 }

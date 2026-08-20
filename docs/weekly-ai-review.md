@@ -186,10 +186,11 @@ OpenAI:WeeklyReview:LeaseDurationSeconds
 OpenAI:WeeklyReview:MaxJobAttempts
 OpenAI:WeeklyReview:MaxSemanticRepairAttempts
 OpenAI:WeeklyReview:*MaximumCharacters
-OpenAI:PricingVersion
-OpenAI:Pricing:{model}:InputPerMillionUsd
-OpenAI:Pricing:{model}:CachedInputPerMillionUsd
-OpenAI:Pricing:{model}:OutputPerMillionUsd
+AiPricing:CatalogVersion
+AiPricing:Models:{model}:EffectiveFrom
+AiPricing:Models:{model}:InputPerMillionUsd
+AiPricing:Models:{model}:CachedInputPerMillionUsd
+AiPricing:Models:{model}:OutputPerMillionUsd
 ```
 
 The API needs `Enabled=true` to accept enqueue but does not need the secret. The Worker needs both. An enabled Worker without a key safely fails claimed work as invalid configuration; operators should configure the secret before enabling the API.
@@ -222,7 +223,7 @@ The test is inert unless both gates are present, uses one synthetic trade and mi
 
 ## Known limitations
 
-- users manually enqueue; there is no scheduler, notification system, or queue administration UI;
+- users may enqueue manually or opt into the separate durable weekly automation workflow; there is no admin queue UI;
 - running calls cannot be cancelled from Blazor, although host cancellation and expired-lease recovery work;
 - cost is an operator-configured estimate, not a billing record;
 - prompt/schema v1 supports weekly coaching only, not daily market analysis, tools, screenshots, market data, or signals;

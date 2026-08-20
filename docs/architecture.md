@@ -212,9 +212,40 @@ Completed `WeeklyReviewAiAnalysis` records retain exact bounded input, validated
 
 A newly completed generation supersedes the previous current analysis instead of overwriting it. Weekly recalculation marks old current AI output `Superseded` before replacing deterministic calculation children. The analysis, validated JSON, AI findings, and trade evidence remain queryable as history. A new weekly hash allows a new current analysis.
 
-### Scheduler boundary
+## Durable weekly automation
 
-There is no timer that creates AI jobs. The Worker consumes only explicit, authenticated enqueue requests. A future scheduler should call the existing Application enqueue boundary using persisted user consent/time-zone preferences; it must not contain provider logic or merge a future daily market-analysis agent into this workflow.
+Weekly automation is an opt-in orchestration boundary above deterministic statistics and the existing AI queue:
+
+```text
+WeeklyReviewAutomationSettings
+  -> IWeeklyScheduleCalculator
+  -> ScheduledJob (GenerateWeeklyReview)
+  -> WeeklyAutomationRun
+  -> IWeeklyReviewService
+  -> optional existing AgentRun
+  -> UserNotification
+  -> optional ScheduledJob (DispatchNotification)
+```
+
+The pure calculator resolves configured IANA wall-clock schedules without server-local time. It advances DST-gap times to the first valid minute and chooses the larger offset for an ambiguous time, producing the earlier UTC occurrence. It always associates an occurrence with the previous completed Monday-to-Sunday week.
+
+The Worker has three independent cancellation-aware loops: schedule discovery, scheduled-job execution, and AI `AgentRun` execution. Disabling OpenAI stops only the AI loop; deterministic automation and notification delivery remain available. A catch-up window schedules the most recent missed occurrence without creating unbounded history.
+
+`ScheduledJob` and `AgentRun` remain distinct. `ScheduledJob` owns coarse orchestration and external notification delivery; `AgentRun` owns one versioned provider analysis. Both use PostgreSQL `FOR UPDATE SKIP LOCKED`, bounded attempts, owner/expiry leases, reclaim after expiry, and no long transaction around external work. They are not generalized into an enterprise bus.
+
+The schedule key SHA-256-hashes user, selected account, settings, week, and job type. A database unique index plus atomic run/job insertion provides concurrency-safe idempotency. `WeeklyAutomationRun` records per-account stage/result IDs and partial success. One account failure does not block another.
+
+Statistics remain authoritative. Existing current reviews are reused; changed/stale input is recalculated through `IWeeklyReviewService`. Zero-trade, AI-disabled, missing-pricing/budget, daily-limit, and permanent AI failure states retain usable statistics as `CompletedWithoutAi`. AI completion updates the associated automation run only after the existing `AgentRun` reaches a terminal state.
+
+## Notification and telemetry architecture
+
+`UserNotification` is the controlled, user-owned source record. `NotificationDelivery` tracks each channel, attempt, next retry, safe failure, and provider ID. In-app persistence commits before an email job runs. The development logging provider masks recipients and never logs secrets or journal text. External failure cannot roll back review success.
+
+The telemetry query aggregates only the authenticated user's persisted AI analyses and `AgentRun` operational fields. It exposes counts, completion/failure rates, retry/repair rates, tokens, durations, model/failure grouping, and approved-price estimates—never prompt or journal content. Missing cost data makes a total unavailable rather than presenting a partial sum as complete.
+
+Monthly monetary enforcement is fail-open when pricing is missing or incomplete, while the non-monetary automatic daily limit remains active. Manual, deliberate AI requests are outside the automatic-run count.
+
+The future Daily ICT scheduler boundary remains separate: it would require a different domain, licensed market data, and distinct outputs. The weekly scheduler contains no market direction, signal, or order-execution extension points.
 
 ## Security and reliability
 
@@ -229,4 +260,4 @@ There is no timer that creates AI jobs. The Worker consumes only explicit, authe
 
 ## Deferred extension points
 
-Safe projection rebuilding, other CSV parsers, broker APIs, market data, automatic weekly scheduling/notifications, daily market analysis, screenshot analysis, billing, and automatic order execution remain separate future milestones.
+Safe projection rebuilding, other CSV parsers, broker APIs, market data, daily market analysis, screenshot analysis, production email adapters, billing, and automatic order execution remain separate future milestones.

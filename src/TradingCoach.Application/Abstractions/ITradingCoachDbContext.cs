@@ -207,6 +207,82 @@ public interface ITradingCoachDbContext
         Guid weeklyReviewId, DateTimeOffset supersededAt, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    void AddWeeklyReviewAutomationSettings(WeeklyReviewAutomationSettings settings) =>
+        throw new NotSupportedException();
+
+    Task<WeeklyReviewAutomationSettings?> FindWeeklyReviewAutomationSettingsAsync(
+        Guid userId, bool tracking, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<WeeklyReviewAutomationSettings>> ListEnabledWeeklyReviewAutomationSettingsAsync(
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddWeeklyAutomationRun(WeeklyAutomationRun run) => throw new NotSupportedException();
+    void AddScheduledJob(ScheduledJob job) => throw new NotSupportedException();
+
+    Task<bool> TryAddWeeklyAutomationOccurrenceAsync(WeeklyAutomationRun run, ScheduledJob job,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<bool> ScheduledJobExistsAsync(string scheduleKey, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<ScheduledJob?> ClaimNextScheduledJobAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<ScheduledJob?> FindScheduledJobAsync(Guid jobId, bool tracking, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<WeeklyAutomationRun?> FindWeeklyAutomationRunForProcessingAsync(
+        Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<WeeklyAutomationRun?> FindWeeklyAutomationRunAsync(
+        Guid runId, Guid userId, bool tracking, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<WeeklyAutomationRun?> FindWeeklyAutomationRunByAnalysisAsync(
+        Guid analysisId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<(IReadOnlyList<WeeklyAutomationRun> Items, int TotalCount)> ListWeeklyAutomationRunsAsync(
+        Guid userId, int page, int pageSize, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<int> CountAutomaticAiAnalysesAsync(Guid userId, DateTimeOffset from, DateTimeOffset endExclusive,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<(decimal KnownCost, int CostedCount, int CompletedCount)> GetAiCostTotalsAsync(
+        Guid userId, DateTimeOffset from, DateTimeOffset endExclusive, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<WeeklyReviewAiAnalysis>> ListWeeklyReviewAiAnalysesForUserAsync(
+        Guid userId, DateTimeOffset from, DateTimeOffset endExclusive, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    void AddUserNotification(UserNotification notification) => throw new NotSupportedException();
+    void AddNotificationDelivery(NotificationDelivery delivery) => throw new NotSupportedException();
+
+    Task<(IReadOnlyList<UserNotification> Items, int TotalCount)> ListUserNotificationsAsync(
+        Guid userId, int page, int pageSize, bool? isRead, NotificationType? type,
+        DateTimeOffset? from, DateTimeOffset? toInclusive, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<int> CountUnreadNotificationsAsync(Guid userId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<UserNotification?> FindUserNotificationAsync(Guid id, Guid userId, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<IReadOnlyList<UserNotification>> ListUnreadNotificationsAsync(Guid userId,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<NotificationDelivery?> FindNotificationDeliveryAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    Task<string?> FindUserEmailAsync(Guid userId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<bool> UserNotificationExistsAsync(Guid userId, NotificationType type,
+        Guid? automationRunId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

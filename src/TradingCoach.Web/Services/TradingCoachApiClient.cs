@@ -4,8 +4,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using TradingCoach.Contracts.Authentication;
+using TradingCoach.Contracts.Automation;
 using TradingCoach.Contracts.Enums;
 using TradingCoach.Contracts.Importing;
+using TradingCoach.Contracts.Notifications;
 using TradingCoach.Contracts.Trades;
 using TradingCoach.Contracts.TradingAccounts;
 using TradingCoach.Contracts.WeeklyReviews;
@@ -346,6 +348,61 @@ public sealed class TradingCoachApiClient(
         PostAuthorizedAsync<object, WeeklyReviewAiAnalysisSummaryResponse>(
             $"/api/trading-accounts/{accountId:D}/weekly-reviews/{reviewId:D}/ai-analyses/{analysisId:D}/cancel",
             new { }, cancellationToken);
+
+    public Task<WeeklyAutomationSettingsResponse> GetWeeklyAutomationSettingsAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<WeeklyAutomationSettingsResponse>(
+            "/api/automation/weekly-review/settings", cancellationToken);
+
+    public Task<WeeklyAutomationSettingsResponse> UpdateWeeklyAutomationSettingsAsync(
+        UpdateWeeklyAutomationSettingsRequest request, CancellationToken cancellationToken = default) =>
+        PutAuthorizedAsync<UpdateWeeklyAutomationSettingsRequest, WeeklyAutomationSettingsResponse>(
+            "/api/automation/weekly-review/settings", request, cancellationToken);
+
+    public Task<WeeklyScheduleOccurrenceResponse> GetNextWeeklyAutomationRunAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<WeeklyScheduleOccurrenceResponse>(
+            "/api/automation/weekly-review/next-run", cancellationToken);
+
+    public Task<PagedResponse<WeeklyAutomationRunResponse>> GetWeeklyAutomationHistoryAsync(
+        int page = 1, int pageSize = 25, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<PagedResponse<WeeklyAutomationRunResponse>>(
+            $"/api/automation/weekly-review/history?page={page}&pageSize={pageSize}", cancellationToken);
+
+    public Task<WeeklyAutomationRunResponse> RetryWeeklyAutomationRunAsync(
+        Guid runId, CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, WeeklyAutomationRunResponse>(
+            $"/api/automation/weekly-review/history/{runId:D}/retry", new { }, cancellationToken);
+
+    public Task<AiUsageTelemetryResponse> GetAiUsageTelemetryAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<AiUsageTelemetryResponse>(
+            $"/api/automation/weekly-review/ai-usage?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}",
+            cancellationToken);
+
+    public Task<PagedResponse<NotificationResponse>> GetNotificationsAsync(
+        int page = 1, int pageSize = 25, bool? isRead = null,
+        CancellationToken cancellationToken = default)
+    {
+        var readQuery = isRead is null ? string.Empty : $"&isRead={isRead.Value.ToString().ToLowerInvariant()}";
+        return GetAuthorizedAsync<PagedResponse<NotificationResponse>>(
+            $"/api/notifications?page={page}&pageSize={pageSize}{readQuery}", cancellationToken);
+    }
+
+    public Task<UnreadNotificationCountResponse> GetUnreadNotificationCountAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<UnreadNotificationCountResponse>(
+            "/api/notifications/unread-count", cancellationToken);
+
+    public Task<NotificationResponse> MarkNotificationReadAsync(
+        Guid notificationId, CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, NotificationResponse>(
+            $"/api/notifications/{notificationId:D}/read", new { }, cancellationToken);
+
+    public Task<MarkAllNotificationsReadResponse> MarkAllNotificationsReadAsync(
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, MarkAllNotificationsReadResponse>(
+            "/api/notifications/read-all", new { }, cancellationToken);
 
     private HttpClient Client => httpClientFactory.CreateClient("TradingCoach.Api");
 

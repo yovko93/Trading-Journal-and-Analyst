@@ -209,3 +209,20 @@ public enum WeeklyReviewAiAnalysisStatus { Pending, Running, Completed, Failed, 
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum WeeklyReviewAiOutputLanguage { English, Bulgarian }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WeeklyAutomationRunStatus
+{
+    Pending, GeneratingStatistics, StatisticsCompleted, GeneratingAi,
+    Completed, CompletedWithoutAi, Failed, Cancelled,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum NotificationType
+{
+    WeeklyReviewReady, WeeklyAiReviewReady, WeeklyAutomationPartialFailure,
+    WeeklyAutomationFailed, AiAnalysisFailed, System,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum NotificationSeverity { Informational, Success, Warning, Error }

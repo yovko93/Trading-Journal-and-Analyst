@@ -35,7 +35,8 @@ public sealed record WeeklyReviewAiRuntimeSettings(
 public sealed record AiModelPricing(
     decimal? InputPerMillionUsd,
     decimal? CachedInputPerMillionUsd,
-    decimal? OutputPerMillionUsd);
+    decimal? OutputPerMillionUsd,
+    DateOnly? EffectiveFrom = null);
 
 public sealed record WeeklyReviewAiPromptAsset(
     string PromptVersion,

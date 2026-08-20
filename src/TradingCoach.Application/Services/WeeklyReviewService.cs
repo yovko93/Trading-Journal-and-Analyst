@@ -22,9 +22,14 @@ internal sealed class WeeklyReviewService(
 {
     public async Task<WeeklyReviewGenerationResult> GenerateAsync(
         GenerateWeeklyReviewCommand command,
+        CancellationToken cancellationToken) =>
+        await GenerateForUserAsync(GetRequiredUserId(), command, cancellationToken);
+
+    public async Task<WeeklyReviewGenerationResult> GenerateForUserAsync(
+        Guid userId,
+        GenerateWeeklyReviewCommand command,
         CancellationToken cancellationToken)
     {
-        var userId = GetRequiredUserId();
         var account = await dbContext.FindTradingAccountAsync(
             command.TradingAccountId,
             userId,
@@ -165,6 +170,17 @@ internal sealed class WeeklyReviewService(
         CancellationToken cancellationToken)
     {
         var review = await FindOwnedReviewAsync(tradingAccountId, weeklyReviewId, cancellationToken);
+        return review is null ? null : MapDetails(review);
+    }
+
+    public async Task<WeeklyReviewDetailsModel?> GetForUserAsync(
+        Guid userId,
+        Guid tradingAccountId,
+        Guid weeklyReviewId,
+        CancellationToken cancellationToken)
+    {
+        var review = await dbContext.FindWeeklyReviewAsync(
+            tradingAccountId, userId, weeklyReviewId, includeDetails: true, tracking: false, cancellationToken);
         return review is null ? null : MapDetails(review);
     }
 

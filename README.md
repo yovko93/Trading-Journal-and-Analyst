@@ -1,6 +1,6 @@
 # TradingCoach
 
-TradingCoach is a .NET 10 modular monolith for an authenticated futures trading journal. It imports Tradovate and Topstep CSV files into immutable broker facts, deterministically projects fills into logical trades, creates reproducible weekly realized-performance snapshots, and can queue an evidence-linked AI interpretation of a completed review.
+TradingCoach is a .NET 10 modular monolith for an authenticated futures trading journal. It imports Tradovate and Topstep CSV files into immutable broker facts, deterministically projects fills into logical trades, creates reproducible weekly realized-performance snapshots, and can durably schedule evidence-linked weekly AI interpretations and notifications.
 
 ## Current milestone
 
@@ -23,8 +23,13 @@ Implemented:
 - a durable `AgentRun` queue processed by `TradingCoach.Worker` with leases, bounded retries, and explicit cancellation
 - the official OpenAI .NET SDK Responses API with `store=false`, no tools, strict versioned Structured Outputs, semantic validation, and one repair attempt
 - immutable AI analysis history, source-trade evidence links, token/cost metadata, English/Bulgarian output, and a complete Blazor AI Review workflow
+- opt-in per-user, multi-account weekly automation with IANA time-zone/DST-safe scheduling and bounded catch-up
+- PostgreSQL-backed `ScheduledJob` leases, orchestration history, idempotent schedule keys, retries, and partial-success handling
+- authoritative in-app notifications, a development-safe logging email provider, delivery tracking, and bounded email retries
+- configurable approved AI pricing, monthly budget and daily automatic-call guardrails, plus user-scoped AI telemetry
+- Blazor automation settings/history, notification center/bell, and AI usage dashboard
 
-Automatic scheduling, market analysis/signals, market data, broker APIs, screenshots, tool calling, and automatic execution remain intentionally out of scope.
+Market analysis/signals, market data, broker APIs, screenshots, tool calling, push/SMS/chat notifications, and automatic execution remain intentionally out of scope.
 
 ## Architecture
 
@@ -41,9 +46,9 @@ Web/API/Worker -> Infrastructure -> Application -> Domain
 - `TradingCoach.Contracts`: transport-only API request and response models
 - `TradingCoach.Api`: bearer authentication, authorization, upload limits, Problem Details, health, and HTTP endpoints
 - `TradingCoach.Web`: separate interactive Blazor server app that calls the API
-- `TradingCoach.Worker`: polling host for the durable weekly AI-review queue; it is idle when AI is disabled and does not schedule jobs
+- `TradingCoach.Worker`: cancellation-aware scheduler plus durable scheduled-job and weekly AI queue processors
 
-See [docs/architecture.md](docs/architecture.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
+See [docs/architecture.md](docs/architecture.md), [docs/weekly-automation.md](docs/weekly-automation.md), [docs/notifications.md](docs/notifications.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
 
 ## Prerequisites
 
@@ -74,6 +79,7 @@ The migrations are:
 3. `AddWeeklyStatisticsEngine`
 4. `AddTradeClassificationAndAudit`
 5. `AddWeeklyAiReviewAgent`
+6. `AddWeeklyAutomationAndNotifications`
 
 The second migration adds Identity foreign keys to existing ownership fields. To preserve milestone-one rows, it creates locked placeholder Identity principals for any legacy synthetic owner IDs before adding the constraints. These placeholders have no username, email, or password and cannot log in; existing rows remain intact but inaccessible until a future explicit ownership-reassignment workflow. No database reset is required.
 
@@ -338,6 +344,73 @@ Each review stores `weekly-statistics-v1`, a SHA-256 hash of explicitly ordered 
 
 When an included source trade changes an input used by snapshots, breakdowns, statistics, or AI preparation, the calculated review is marked `IsStale` with a timestamp and safe reason. Its existing snapshot and AI history are retained and displayed as out of date. No background recalculation occurs. The existing generation endpoint recalculates only when the user explicitly requests it; success replaces calculation-owned children, changes the input hash when relevant, clears stale state, and supersedes the previous current AI analysis without deleting it.
 
+## Weekly automation and notifications
+
+Automation is disabled for existing and new users until explicitly enabled at `/settings/automation`. Select one or more active owned accounts, an IANA zone, weekday, and local time. Each account is scheduled independently for the previous completed Monday-to-Sunday week. `/settings/automation/history` shows orchestration state and safe retry, `/notifications` is the in-app inbox, and `/settings/ai-usage` shows user-scoped operational telemetry.
+
+`TradingCoach.Worker` is required for scheduling and execution. Its scheduler polls every 60 seconds by default and catches up the most recent missed occurrence within seven days. A SHA-256 schedule key and database unique constraint prevent duplicate occurrences across restarts or Worker instances. Scheduled jobs use PostgreSQL `FOR UPDATE SKIP LOCKED`, bounded leases, expired-lease reclaim, exponential retry, and cancellation-aware loops.
+
+The configured local time is authoritative. A DST gap advances minute-by-minute to the first valid local instant. A duplicated fall-back time uses the larger UTC offset, which is the earlier UTC occurrence. The resolved UTC instant is persisted. Server and browser local time are never used for schedule identity.
+
+The Worker calls the existing deterministic weekly-review service. Current snapshots are reused and stale inputs are recalculated. Zero-trade weeks complete successfully without an AI call. AI-disabled, budget-limited, daily-limit, or permanent AI failure leaves statistics usable as `CompletedWithoutAi` with a controlled reason. Automatic AI uses the existing `AgentRun` queue and preserves its idempotency, privacy, prompt/schema, and evidence rules.
+
+Safe default configuration is present in API and Worker `appsettings.json`:
+
+```text
+Automation:Scheduler:Enabled
+Automation:Scheduler:PollIntervalSeconds
+Automation:Scheduler:JobPollIntervalSeconds
+Automation:Scheduler:LeaseDurationSeconds
+Automation:Scheduler:CatchUpDays
+Automation:Scheduler:MaxJobAttempts
+Notifications:Email:Enabled
+Notifications:Email:Provider          # Logging in development
+Notifications:Email:FromAddress
+Notifications:Email:FromName
+Notifications:Email:MaxAttempts
+```
+
+In-app persistence is the authoritative notification record. The logging email provider logs only a masked recipient, controlled subject/type, and notification ID—never provider secrets or journal content. Email is disabled by default and is dispatched by a separate `DispatchNotification` job, so external delivery failure cannot roll back a successful weekly review.
+
+The approved price catalog is static operator configuration; prices are never scraped:
+
+```json
+{
+  "AiPricing": {
+    "CatalogVersion": "unconfigured",
+    "Models": {
+      "gpt-5.6-terra": {
+        "EffectiveFrom": null,
+        "InputPerMillionUsd": null,
+        "CachedInputPerMillionUsd": null,
+        "OutputPerMillionUsd": null
+      }
+    }
+  }
+}
+```
+
+Replace `unconfigured` and null amounts only with reviewed rates for the exact deployed model. Missing or incomplete pricing produces no estimated cost and disables monetary enforcement; it never blocks deterministic statistics. The per-user daily automatic-analysis limit remains active without prices. Manual AI requests are not charged against that automatic-run limit.
+
+Automation API:
+
+```text
+GET  /api/automation/weekly-review/settings
+PUT  /api/automation/weekly-review/settings
+GET  /api/automation/weekly-review/next-run
+GET  /api/automation/weekly-review/history
+GET  /api/automation/weekly-review/history/{runId}
+POST /api/automation/weekly-review/history/{runId}/retry
+GET  /api/automation/weekly-review/ai-usage?from=2026-08-01&to=2026-08-31
+
+GET  /api/notifications
+GET  /api/notifications/unread-count
+POST /api/notifications/{id}/read
+POST /api/notifications/read-all
+```
+
+All routes derive `UserId` from the bearer principal, bound page/range sizes, return `404` for foreign resources, accept only explicit payload contracts, and expose no arbitrary job creation/execution endpoint.
+
 ## Weekly AI review
 
 AI interpretation is downstream of deterministic weekly statistics. The provider cannot modify trades, snapshots, metrics, or statistics-engine findings. Every insight and next-week priority must cite a source `TradeId` present in the persisted weekly snapshot, and the application validates those IDs before completing an analysis.
@@ -415,7 +488,7 @@ $env:DOCKER_API_VERSION = "1.43" # only for older Docker Engine versions
 dotnet test TradingCoach.sln --configuration Release --no-build --no-restore
 ```
 
-The suite contains 206 tests: 29 domain, 129 application/parser/calculation/provider-contract, and 48 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI.
+The suite contains 232 tests: 38 domain, 141 application/parser/calculation/provider-contract, and 53 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI.
 
 An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` and `OPENAI_LIVE_SMOKE_TEST=true`; see [docs/weekly-ai-review.md](docs/weekly-ai-review.md). It sends synthetic data only and is inert during ordinary test execution.
 
@@ -425,8 +498,9 @@ An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` a
 - uploaded CSV files are not retained after parsing; normalized raw row JSON is retained
 - Tradovate and Topstep are the only implemented broker CSV parsers
 - no broker REST/WebSocket synchronization
-- weekly reviews and AI requests must be created manually; there is no scheduler or notification delivery
 - drawdown percentage is null until a trustworthy pre-week balance baseline exists
+- development email delivery is logging-only; production needs an explicit provider implementation and deployment secrets
+- a single current approved price per model is configured; historical provider price-table ingestion is intentionally absent
 - no screenshot analysis, market data/signals, provider tools, billing, or automatic execution
 - no hard cancellation of an already-running provider call from the UI; application shutdown cancellation is supported and an expired lease is recoverable
 - AI cost is only an estimate and remains unavailable until pricing is explicitly configured
@@ -434,4 +508,4 @@ An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` a
 
 ## Recommended next milestone
 
-Add opt-in weekly scheduling and operational queue observability. Keep scheduling upstream of the existing durable enqueue boundary, add user time-zone/consent preferences and notifications, expose lease/retry health metrics, and retain the same immutable prompt/schema and evidence-validation contracts. Daily market analysis should remain a separate future agent and must not be mixed into the coaching review.
+Harden production operations with a real transactional email adapter, distributed tracing/metrics export, queue-retention policy, and deployment runbooks. If Daily ICT market analysis is pursued later, keep it a separate bounded context with licensed market data and no automatic order execution; do not mix it into weekly coaching.

@@ -1,0 +1,47 @@
+@implements IAsyncDisposable
+@inject TradingCoachApiClient ApiClient
+@inject NavigationManager Navigation
+
+<button class="notification-bell" type="button" title="Notifications" aria-label="@AriaLabel" @onclick="OpenNotifications">
+    <span aria-hidden="true">&#128276;</span>
+    @if (UnreadCount > 0) { <strong>@(UnreadCount > 99 ? "99+" : UnreadCount)</strong> }
+</button>
+
+@code {
+    private readonly CancellationTokenSource _stopping = new();
+    private Task? _pollTask;
+    private int UnreadCount { get; set; }
+    private string AriaLabel => UnreadCount == 0 ? "Notifications" : $"Notifications, {UnreadCount} unread";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync(_stopping.Token);
+        _pollTask = PollAsync(_stopping.Token);
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(45));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+                await InvokeAsync(async () => { await RefreshAsync(cancellationToken); StateHasChanged(); });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        try { UnreadCount = (await ApiClient.GetUnreadNotificationCountAsync(cancellationToken)).Count; }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException or OperationCanceledException) { }
+    }
+
+    private void OpenNotifications() => Navigation.NavigateTo("/notifications");
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stopping.CancelAsync();
+        if (_pollTask is not null) await _pollTask;
+        _stopping.Dispose();
+    }
+}

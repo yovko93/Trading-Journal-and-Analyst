@@ -3,12 +3,53 @@ using TradingCoach.Contracts.Trades;
 using TradingCoach.Contracts.TradingAccounts;
 using TradingCoach.Contracts.Importing;
 using TradingCoach.Contracts.WeeklyReviews;
+using TradingCoach.Contracts.Automation;
+using TradingCoach.Contracts.Notifications;
 using ContractEnums = TradingCoach.Contracts.Enums;
 
 namespace TradingCoach.Api.Mapping;
 
 internal static class ApiContractMapper
 {
+    public static WeeklyAutomationSettingsResponse Map(WeeklyAutomationSettingsModel value) => new(
+        value.Id, value.IsEnabled, value.TimeZoneId, value.RunDay, value.RunTimeLocal,
+        value.GenerateStatistics, value.GenerateAiAnalysis,
+        (ContractEnums.WeeklyReviewAiOutputLanguage)value.AiOutputLanguage,
+        value.IncludeTradeNotes, value.IncludeJournalExcerpts, value.IncludeSetupDescriptions,
+        value.IncludeMistakeNotes, value.SendInAppNotification, value.SendEmailNotification,
+        value.MonthlyAiBudgetEnabled, value.MonthlyAiBudgetUsd, value.MaxAutomaticAiAnalysesPerDay,
+        value.TradingAccountIds, value.LastScheduledAt, value.LastSuccessfulRunAt,
+        value.LastFailedRunAt, value.CreatedAt, value.UpdatedAt);
+
+    public static WeeklyScheduleOccurrenceResponse Map(WeeklyScheduleOccurrence value) => new(
+        value.LocalDateTime, value.ScheduledForUtc, value.WeekStartDate, value.WeekEndDate,
+        value.WasInvalidLocalTimeAdjusted, value.WasAmbiguousLocalTime);
+
+    public static WeeklyAutomationRunResponse Map(WeeklyAutomationRunModel value) => new(
+        value.Id, value.TradingAccountId, value.AccountName, value.WeekStartDate, value.WeekEndDate,
+        value.TimeZoneId, (ContractEnums.WeeklyAutomationRunStatus)value.Status, value.WeeklyReviewId,
+        value.WeeklyReviewAiAnalysisId, value.StatisticsRequested, value.AiRequested,
+        value.StatisticsCompleted, value.AiCompleted, value.ScheduledFor, value.StartedAt,
+        value.CompletedAt, value.ErrorCode, value.SafeFailureReason);
+
+    public static NotificationResponse Map(NotificationModel value) => new(value.Id,
+        (ContractEnums.NotificationType)value.Type, (ContractEnums.NotificationSeverity)value.Severity,
+        value.Title, value.Message, value.ActionUrl, value.IsRead, value.ReadAt,
+        value.RelatedWeeklyReviewId, value.RelatedWeeklyAiAnalysisId,
+        value.RelatedAutomationRunId, value.CreatedAt);
+
+    public static AiUsageTelemetryResponse Map(AiUsageTelemetryModel value) => new(
+        value.From, value.To, value.TotalAnalyses, value.CompletedAnalyses, value.FailedAnalyses,
+        value.SuccessRate, value.RetryRate, value.SemanticRepairRate, value.TotalInputTokens,
+        value.TotalOutputTokens, value.TotalCachedInputTokens, value.EstimatedTotalCost,
+        value.AverageProcessingDurationSeconds,
+        value.ByDay.Select(item => new AiUsageDayResponse(item.Date, item.Analyses,
+            item.InputTokens, item.OutputTokens, item.EstimatedCost)).ToArray(),
+        value.ByModel.Select(item => new AiUsageGroupResponse(item.Key, item.Analyses,
+            item.Failed, item.InputTokens, item.OutputTokens, item.EstimatedCost)).ToArray(),
+        value.ByFailureCategory.Select(item => new AiUsageGroupResponse(item.Key, item.Analyses,
+            item.Failed, item.InputTokens, item.OutputTokens, item.EstimatedCost)).ToArray());
+
     public static WeeklyReviewAiInputPreviewResponse Map(WeeklyReviewAiInputPreview preview)
     {
         using var document = System.Text.Json.JsonDocument.Parse(preview.StructuredInputJson);

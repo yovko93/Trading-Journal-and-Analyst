@@ -9,6 +9,13 @@ public interface IWeeklyReviewAiInputService
         Guid weeklyReviewId,
         WeeklyReviewAiPrivacyOptions privacyOptions,
         CancellationToken cancellationToken);
+
+    Task<WeeklyReviewAiInputPreview?> PreviewForUserAsync(
+        Guid userId,
+        Guid tradingAccountId,
+        Guid weeklyReviewId,
+        WeeklyReviewAiPrivacyOptions privacyOptions,
+        CancellationToken cancellationToken);
 }
 
 public interface IWeeklyReviewAiService
@@ -17,6 +24,8 @@ public interface IWeeklyReviewAiService
         WeeklyReviewAiPrivacyOptions options, CancellationToken cancellationToken);
     Task<QueueWeeklyReviewAiAnalysisResult> QueueAsync(QueueWeeklyReviewAiAnalysisCommand command,
         CancellationToken cancellationToken);
+    Task<QueueWeeklyReviewAiAnalysisResult> QueueForUserAsync(Guid userId,
+        QueueWeeklyReviewAiAnalysisCommand command, CancellationToken cancellationToken);
     Task<PagedResult<WeeklyReviewAiAnalysisSummaryModel>?> ListAsync(Guid accountId, Guid reviewId,
         int page, int pageSize, CancellationToken cancellationToken);
     Task<WeeklyReviewAiAnalysisDetailsModel?> GetAsync(Guid accountId, Guid reviewId, Guid analysisId,

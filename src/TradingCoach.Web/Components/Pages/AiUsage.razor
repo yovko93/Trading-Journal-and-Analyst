@@ -1,0 +1,84 @@
+@page "/settings/ai-usage"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>AI Usage | TradingCoach</PageTitle>
+
+<div class="page-heading">
+    <div><h1>AI usage</h1><p class="muted">Operational counts, tokens, estimated cost, retries, and semantic repair.</p></div>
+    <a href="/settings/automation">Automation settings</a>
+</div>
+
+<section class="panel">
+    <div class="form-row three">
+        <label>From<input type="date" @bind="From" /></label>
+        <label>To<input type="date" @bind="To" /></label>
+        <button class="secondary compact" type="button" @onclick="LoadAsync" disabled="@IsLoading">Refresh</button>
+    </div>
+</section>
+
+@if (ErrorMessage is not null) { <div class="alert error">@ErrorMessage</div> }
+@if (IsLoading) { <section class="panel"><p class="muted">Loading AI telemetry…</p></section> }
+else if (Usage is not null)
+{
+    <section class="panel">
+        <div class="metric-grid telemetry-metrics">
+            <div><strong>@Usage.TotalAnalyses</strong><span>Total analyses</span></div>
+            <div><strong>@Usage.SuccessRate.ToString("P1")</strong><span>Success rate</span></div>
+            <div><strong>@Usage.RetryRate.ToString("P1")</strong><span>Retry rate</span></div>
+            <div><strong>@Usage.SemanticRepairRate.ToString("P1")</strong><span>Semantic repair rate</span></div>
+            <div><strong>@(Usage.TotalInputTokens + Usage.TotalOutputTokens).ToString("N0")</strong><span>Input + output tokens</span></div>
+            <div><strong>@(Usage.EstimatedTotalCost?.ToString("C2") ?? "Unavailable")</strong><span>Estimated cost</span></div>
+        </div>
+        @if (Usage.EstimatedTotalCost is null)
+        {
+            <div class="alert warning">Cost is unavailable when any completed run lacks approved pricing. Token and count metrics remain authoritative.</div>
+        }
+        <h2>Analyses by day</h2>
+        @if (Usage.ByDay.Count == 0) { <div class="empty-state">No AI analyses in this date range.</div> }
+        else
+        {
+            <div class="usage-chart" role="img" aria-label="AI analyses by day">
+                @foreach (var day in Usage.ByDay)
+                {
+                    <div class="usage-bar-row"><span>@day.Date.ToString("MMM d")</span><div><i style="width: @BarWidth(day.Analyses)"></i></div><strong>@day.Analyses</strong></div>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="panel two-column">
+        <div>
+            <h2>By model</h2>
+            <div class="table-wrap"><table><thead><tr><th>Model</th><th>Runs</th><th>Failed</th><th>Tokens</th><th>Cost</th></tr></thead><tbody>
+                @foreach (var item in Usage.ByModel) { <tr><td><code>@item.Key</code></td><td>@item.Analyses</td><td>@item.Failed</td><td>@(item.InputTokens + item.OutputTokens).ToString("N0")</td><td>@(item.EstimatedCost?.ToString("C2") ?? "—")</td></tr> }
+            </tbody></table></div>
+        </div>
+        <div>
+            <h2>Failure categories</h2>
+            @if (Usage.ByFailureCategory.Count == 0) { <div class="empty-state">No failures.</div> }
+            else { <div class="table-wrap"><table><thead><tr><th>Category</th><th>Runs</th></tr></thead><tbody>@foreach (var item in Usage.ByFailureCategory) { <tr><td>@item.Key</td><td>@item.Analyses</td></tr> }</tbody></table></div> }
+        </div>
+    </section>
+}
+
+@code {
+    private DateOnly From { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-29);
+    private DateOnly To { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    private AiUsageTelemetryResponse? Usage { get; set; }
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        IsLoading = true; ErrorMessage = null;
+        try { Usage = await ApiClient.GetAiUsageTelemetryAsync(From, To); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { IsLoading = false; }
+    }
+    private string BarWidth(int count)
+    {
+        var maximum = Math.Max(1, Usage?.ByDay.Max(value => value.Analyses) ?? 1);
+        return $"{Math.Max(3, count * 100d / maximum):0.#}%";
+    }
+}

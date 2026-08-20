@@ -21,9 +21,13 @@ internal sealed class WeeklyReviewAiService(
         inputService.PreviewAsync(accountId, reviewId, options, cancellationToken);
 
     public async Task<QueueWeeklyReviewAiAnalysisResult> QueueAsync(
-        QueueWeeklyReviewAiAnalysisCommand command, CancellationToken cancellationToken)
+        QueueWeeklyReviewAiAnalysisCommand command, CancellationToken cancellationToken) =>
+        await QueueForUserAsync(UserId(), command, cancellationToken);
+
+    public async Task<QueueWeeklyReviewAiAnalysisResult> QueueForUserAsync(
+        Guid userId, QueueWeeklyReviewAiAnalysisCommand command, CancellationToken cancellationToken)
     {
-        var preview = await inputService.PreviewAsync(command.TradingAccountId, command.WeeklyReviewId,
+        var preview = await inputService.PreviewForUserAsync(userId, command.TradingAccountId, command.WeeklyReviewId,
             command.PrivacyOptions, cancellationToken)
             ?? throw new EntityNotFoundException(nameof(WeeklyReview), command.WeeklyReviewId);
         if (!settings.Enabled)

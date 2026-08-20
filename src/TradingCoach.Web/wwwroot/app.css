@@ -74,6 +74,30 @@ nav a.active {
     color: #8ea0ba;
 }
 
+.notification-bell {
+    position: relative;
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 1px solid #385071;
+    border-radius: 50%;
+    background: #111d2f;
+    color: #dbeafe;
+}
+
+.notification-bell strong {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.4rem;
+    min-width: 1.25rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 999px;
+    background: #dc2626;
+    color: white;
+    font-size: 0.68rem;
+}
+
 .content {
     max-width: 1400px;
     padding: 2.5rem;
@@ -466,6 +490,150 @@ h1 {
     width: auto;
 }
 
+.toggle-check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #385071;
+    border-radius: 999px;
+    background: #0b1422;
+}
+
+.toggle-check input,
+.selection-card input {
+    width: auto;
+}
+
+.automation-form-row {
+    margin-top: 1.25rem;
+}
+
+.schedule-preview {
+    display: grid;
+    gap: 0.3rem;
+    margin-top: 1.2rem;
+    padding: 1rem;
+    border-left: 4px solid #38bdf8;
+    border-radius: 0.45rem;
+    background: #0a1829;
+}
+
+.schedule-preview span {
+    color: #aebbd0;
+}
+
+.selection-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.selection-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.9rem;
+    border: 1px solid #2c4263;
+    border-radius: 0.6rem;
+    background: #0b1422;
+}
+
+.selection-card span {
+    display: grid;
+    gap: 0.2rem;
+}
+
+.compact-selection {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.section-label {
+    margin: 1.5rem 0 0.75rem;
+    color: #aebbd0;
+    font-size: 0.9rem;
+}
+
+.telemetry-metrics {
+    margin-top: 0;
+}
+
+.usage-chart {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.usage-bar-row {
+    display: grid;
+    grid-template-columns: 5rem minmax(8rem, 1fr) 2rem;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+}
+
+.usage-bar-row > div {
+    height: 0.7rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #07101c;
+}
+
+.usage-bar-row i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #38bdf8;
+}
+
+.notification-list {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.notification-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid #2a3c5c;
+    border-radius: 0.65rem;
+    background: #0b1422;
+}
+
+.notification-card.unread {
+    border-color: #3876a3;
+    background: #0d2035;
+}
+
+.notification-card p {
+    margin: 0.45rem 0;
+    color: #c8d4e5;
+}
+
+.notification-title,
+.notification-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.notification-icon {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border-radius: 50%;
+    font-weight: 800;
+}
+
+.notification-icon.success { background: #064e3b; color: #a7f3d0; }
+.notification-icon.warning { background: #713f12; color: #fde68a; }
+.notification-icon.error { background: #7f1d1d; color: #fecaca; }
+.notification-icon.processing { background: #1e3a8a; color: #bfdbfe; }
+
 .review-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -730,7 +898,10 @@ details summary {
     }
 
     .ai-config-grid,
-    .ai-run-state {
+    .ai-run-state,
+    .selection-grid,
+    .compact-selection,
+    .notification-card {
         grid-template-columns: 1fr;
     }
 

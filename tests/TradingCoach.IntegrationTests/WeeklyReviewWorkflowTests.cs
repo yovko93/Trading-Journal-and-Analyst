@@ -227,9 +227,11 @@ public sealed class WeeklyReviewWorkflowTests(PostgreSqlFixture fixture)
         var nonMonday = await client.PostAsJsonAsync(
             $"/api/trading-accounts/{account.Id:D}/weekly-reviews",
             new GenerateWeeklyReviewRequest { WeekStartDate = WeekStart.AddDays(1), TimeZoneId = "UTC" });
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var currentMonday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         var incomplete = await client.PostAsJsonAsync(
             $"/api/trading-accounts/{account.Id:D}/weekly-reviews",
-            new GenerateWeeklyReviewRequest { WeekStartDate = new DateOnly(2026, 8, 3), TimeZoneId = "UTC" });
+            new GenerateWeeklyReviewRequest { WeekStartDate = currentMonday, TimeZoneId = "UTC" });
 
         invalidZone.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         nonMonday.StatusCode.Should().Be(HttpStatusCode.BadRequest);

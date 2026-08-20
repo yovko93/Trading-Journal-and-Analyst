@@ -12,6 +12,7 @@
         <header class="topbar">
             <AuthorizeView>
                 <Authorized Context="auth">
+                    <NotificationBell />
                     <span>@auth.User.Identity?.Name</span>
                     <button class="link-button" type="button" @onclick="LogoutAsync">Log out</button>
                 </Authorized>

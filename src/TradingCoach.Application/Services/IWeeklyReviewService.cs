@@ -9,7 +9,18 @@ public interface IWeeklyReviewService
         GenerateWeeklyReviewCommand command,
         CancellationToken cancellationToken);
 
+    Task<WeeklyReviewGenerationResult> GenerateForUserAsync(
+        Guid userId,
+        GenerateWeeklyReviewCommand command,
+        CancellationToken cancellationToken);
+
     Task<WeeklyReviewDetailsModel?> GetAsync(
+        Guid tradingAccountId,
+        Guid weeklyReviewId,
+        CancellationToken cancellationToken);
+
+    Task<WeeklyReviewDetailsModel?> GetForUserAsync(
+        Guid userId,
         Guid tradingAccountId,
         Guid weeklyReviewId,
         CancellationToken cancellationToken);
@@ -45,6 +56,12 @@ public interface IWeeklyReviewService
 public interface IWeeklyReviewAiInputBuilder
 {
     Task<WeeklyReviewAiInput?> BuildAsync(
+        Guid tradingAccountId,
+        Guid weeklyReviewId,
+        CancellationToken cancellationToken);
+
+    Task<WeeklyReviewAiInput?> BuildForUserAsync(
+        Guid userId,
         Guid tradingAccountId,
         Guid weeklyReviewId,
         CancellationToken cancellationToken);

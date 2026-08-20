@@ -683,6 +683,202 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("channel");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("provider_message_id");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserNotificationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_notification_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notification_deliveries");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_notification_deliveries_status_next_attempt_at");
+
+                    b.HasIndex("UserNotificationId", "Channel")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notification_deliveries_user_notification_id_channel");
+
+                    b.ToTable("notification_deliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notification_deliveries_attempts", "attempt_count >= 0 AND max_attempts > 0 AND attempt_count <= max_attempts");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ScheduledJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<string>("JobType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("job_type");
+
+                    b.Property<DateTimeOffset?>("LeaseAcquiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_acquired_at");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("lease_owner");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload_json");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<string>("ScheduleKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("schedule_key");
+
+                    b.Property<DateTimeOffset>("ScheduledFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_for");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scheduled_jobs");
+
+                    b.HasIndex("LeaseExpiresAt")
+                        .HasDatabaseName("ix_scheduled_jobs_lease_expires_at");
+
+                    b.HasIndex("ScheduleKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_scheduled_jobs_schedule_key");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_scheduled_jobs_user_id");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_scheduled_jobs_status_next_attempt_at");
+
+                    b.HasIndex("Status", "ScheduledFor")
+                        .HasDatabaseName("ix_scheduled_jobs_status_scheduled_for");
+
+                    b.ToTable("scheduled_jobs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_scheduled_jobs_attempts", "attempt_count >= 0 AND max_attempts > 0 AND attempt_count <= max_attempts");
+                        });
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1489,6 +1685,212 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.ToTable("trading_setups", (string)null);
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.UserNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActionUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("action_url");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_read");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid?>("RelatedAutomationRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_automation_run_id");
+
+                    b.Property<Guid?>("RelatedWeeklyAiAnalysisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_weekly_ai_analysis_id");
+
+                    b.Property<Guid?>("RelatedWeeklyReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_weekly_review_id");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_notifications");
+
+                    b.HasIndex("RelatedAutomationRunId")
+                        .HasDatabaseName("ix_user_notifications_related_automation_run_id");
+
+                    b.HasIndex("RelatedWeeklyAiAnalysisId")
+                        .HasDatabaseName("ix_user_notifications_related_weekly_ai_analysis_id");
+
+                    b.HasIndex("RelatedWeeklyReviewId")
+                        .HasDatabaseName("ix_user_notifications_related_weekly_review_id");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_user_notifications_user_id_created_at");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAt")
+                        .HasDatabaseName("ix_user_notifications_user_id_is_read_created_at");
+
+                    b.HasIndex("UserId", "Type", "RelatedAutomationRunId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_notifications_user_id_type_related_automation_run_id")
+                        .HasFilter("related_automation_run_id IS NOT NULL");
+
+                    b.ToTable("user_notifications", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyAutomationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AiCompleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ai_completed");
+
+                    b.Property<bool>("AiRequested")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ai_requested");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<DateTimeOffset>("ScheduledFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_for");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<bool>("StatisticsCompleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("statistics_completed");
+
+                    b.Property<bool>("StatisticsRequested")
+                        .HasColumnType("boolean")
+                        .HasColumnName("statistics_requested");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<Guid>("TradingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_account_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly>("WeekEndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("week_end_date");
+
+                    b.Property<DateOnly>("WeekStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start_date");
+
+                    b.Property<Guid?>("WeeklyReviewAiAnalysisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_ai_analysis_id");
+
+                    b.Property<Guid?>("WeeklyReviewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weekly_review_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weekly_automation_runs");
+
+                    b.HasIndex("WeeklyReviewAiAnalysisId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_automation_runs_weekly_review_ai_analysis_id");
+
+                    b.HasIndex("WeeklyReviewId")
+                        .HasDatabaseName("ix_weekly_automation_runs_weekly_review_id");
+
+                    b.HasIndex("Status", "ScheduledFor")
+                        .HasDatabaseName("ix_weekly_automation_runs_status_scheduled_for");
+
+                    b.HasIndex("TradingAccountId", "WeekStartDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_automation_runs_trading_account_id_week_start_date");
+
+                    b.HasIndex("UserId", "ScheduledFor")
+                        .HasDatabaseName("ix_weekly_automation_runs_user_id_scheduled_for");
+
+                    b.ToTable("weekly_automation_runs", (string)null);
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1987,6 +2389,152 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.ToTable("weekly_review_ai_analyses", null, t =>
                         {
                             t.HasCheckConstraint("ck_weekly_review_ai_analyses_generation", "generation > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAutomationAccount", b =>
+                {
+                    b.Property<Guid>("AutomationSettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("automation_settings_id");
+
+                    b.Property<Guid>("TradingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trading_account_id");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.HasKey("AutomationSettingsId", "TradingAccountId")
+                        .HasName("pk_weekly_review_automation_accounts");
+
+                    b.HasIndex("TradingAccountId")
+                        .HasDatabaseName("ix_weekly_review_automation_accounts_trading_account_id");
+
+                    b.HasIndex("AutomationSettingsId", "IsEnabled")
+                        .HasDatabaseName("ix_weekly_review_automation_accounts_automation_settings_id_is");
+
+                    b.ToTable("weekly_review_automation_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAutomationSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AiOutputLanguage")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("ai_output_language");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("GenerateAiAnalysis")
+                        .HasColumnType("boolean")
+                        .HasColumnName("generate_ai_analysis");
+
+                    b.Property<bool>("GenerateStatistics")
+                        .HasColumnType("boolean")
+                        .HasColumnName("generate_statistics");
+
+                    b.Property<bool>("IncludeJournalExcerpts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_journal_excerpts");
+
+                    b.Property<bool>("IncludeMistakeNotes")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_mistake_notes");
+
+                    b.Property<bool>("IncludeSetupDescriptions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_setup_descriptions");
+
+                    b.Property<bool>("IncludeTradeNotes")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_trade_notes");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<DateTimeOffset?>("LastFailedRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_failed_run_at");
+
+                    b.Property<DateTimeOffset?>("LastScheduledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_scheduled_at");
+
+                    b.Property<DateTimeOffset?>("LastSuccessfulRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_successful_run_at");
+
+                    b.Property<int>("MaxAutomaticAiAnalysesPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_automatic_ai_analyses_per_day");
+
+                    b.Property<bool>("MonthlyAiBudgetEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("monthly_ai_budget_enabled");
+
+                    b.Property<decimal?>("MonthlyAiBudgetUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monthly_ai_budget_usd");
+
+                    b.Property<string>("RunDay")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("run_day");
+
+                    b.Property<TimeOnly>("RunTimeLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("run_time_local");
+
+                    b.Property<bool>("SendEmailNotification")
+                        .HasColumnType("boolean")
+                        .HasColumnName("send_email_notification");
+
+                    b.Property<bool>("SendInAppNotification")
+                        .HasColumnType("boolean")
+                        .HasColumnName("send_in_app_notification");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weekly_review_automation_settings");
+
+                    b.HasIndex("IsEnabled")
+                        .HasDatabaseName("ix_weekly_review_automation_settings_is_enabled");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weekly_review_automation_settings_user_id");
+
+                    b.ToTable("weekly_review_automation_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_weekly_automation_budget", "monthly_ai_budget_usd IS NULL OR monthly_ai_budget_usd > 0");
+
+                            t.HasCheckConstraint("ck_weekly_automation_daily_limit", "max_automatic_ai_analyses_per_day BETWEEN 1 AND 20");
                         });
                 });
 
@@ -2660,6 +3208,28 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("TradingAccount");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.UserNotification", "UserNotification")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("UserNotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notification_deliveries_user_notifications_user_notificatio");
+
+                    b.Navigation("UserNotification");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.ScheduledJob", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_scheduled_jobs_identity_users_user_id");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.Tag", b =>
                 {
                     b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
@@ -2831,6 +3401,69 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_trading_setups_identity_users_user_id");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.UserNotification", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyAutomationRun", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedAutomationRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_notifications_weekly_automation_runs_related_automatio");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReviewAiAnalysis", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedWeeklyAiAnalysisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_notifications_weekly_review_ai_analyses_related_weekly");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedWeeklyReviewId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_notifications_weekly_reviews_related_weekly_review_id");
+
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_notifications_identity_users_user_id");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyAutomationRun", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
+                        .WithMany()
+                        .HasForeignKey("TradingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_automation_runs_trading_accounts_trading_account_id");
+
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_automation_runs_identity_users_user_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReviewAiAnalysis", "WeeklyReviewAiAnalysis")
+                        .WithMany()
+                        .HasForeignKey("WeeklyReviewAiAnalysisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_weekly_automation_runs_weekly_review_ai_analyses_weekly_rev");
+
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReview", "WeeklyReview")
+                        .WithMany()
+                        .HasForeignKey("WeeklyReviewId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_weekly_automation_runs_weekly_reviews_weekly_review_id");
+
+                    b.Navigation("TradingAccount");
+
+                    b.Navigation("WeeklyReview");
+
+                    b.Navigation("WeeklyReviewAiAnalysis");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
@@ -2862,6 +3495,37 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("AgentRun");
 
                     b.Navigation("WeeklyReview");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAutomationAccount", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.WeeklyReviewAutomationSettings", "AutomationSettings")
+                        .WithMany("Accounts")
+                        .HasForeignKey("AutomationSettingsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_automation_accounts_weekly_review_automation_");
+
+                    b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
+                        .WithMany()
+                        .HasForeignKey("TradingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_automation_accounts_trading_accounts_trading_");
+
+                    b.Navigation("AutomationSettings");
+
+                    b.Navigation("TradingAccount");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAutomationSettings", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("TradingCoach.Domain.Entities.WeeklyReviewAutomationSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_weekly_review_automation_settings_identity_users_user_id");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewBreakdown", b =>
@@ -3019,6 +3683,11 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trades");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.UserNotification", b =>
+                {
+                    b.Navigation("Deliveries");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReview", b =>
                 {
                     b.Navigation("AiAnalyses");
@@ -3030,6 +3699,11 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Findings");
 
                     b.Navigation("TradeSnapshots");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewAutomationSettings", b =>
+                {
+                    b.Navigation("Accounts");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.WeeklyReviewFinding", b =>

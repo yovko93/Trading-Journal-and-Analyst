@@ -1,0 +1,94 @@
+@page "/settings/automation/history"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Automation History | TradingCoach</PageTitle>
+
+<a class="back-link" href="/settings/automation">← Automation settings</a>
+<div class="page-heading">
+    <div><h1>Automation history</h1><p class="muted">Per-account execution state, diagnostics, and safe retries.</p></div>
+    <button class="secondary" type="button" @onclick="LoadAsync" disabled="@IsLoading">Refresh</button>
+</div>
+
+@if (ErrorMessage is not null) { <div class="alert error">@ErrorMessage</div> }
+@if (SuccessMessage is not null) { <div class="alert success">@SuccessMessage</div> }
+
+<section class="panel">
+    @if (IsLoading) { <p class="muted">Loading automation runs…</p> }
+    else if (Page is null || Page.Items.Count == 0) { <div class="empty-state">No weekly automation runs have been scheduled yet.</div> }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Week / account</th><th>Scheduled</th><th>Status</th><th>Statistics</th><th>AI</th><th>Diagnostic</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var run in Page.Items)
+                    {
+                        <tr>
+                            <td><strong>@run.WeekStartDate.ToString("MMM d")–@run.WeekEndDate.ToString("MMM d, yyyy")</strong><br /><small>@run.AccountName · @run.TimeZoneId</small></td>
+                            <td>@run.ScheduledFor.ToLocalTime().ToString("g")</td>
+                            <td><span class="status @StatusClass(run.Status)">@FormatStatus(run.Status)</span></td>
+                            <td>@(run.StatisticsCompleted ? "Completed" : run.StatisticsRequested ? "Pending" : "Not requested")</td>
+                            <td>@(run.AiCompleted ? "Completed" : run.AiRequested ? "Pending / skipped" : "Not requested")</td>
+                            <td>@if (run.ErrorCode is not null) { <code>@run.ErrorCode</code><br /><small>@run.SafeFailureReason</small> } else { <span>—</span> }</td>
+                            <td>
+                                @if (run.WeeklyReviewId is not null) { <a href="/weekly-reviews/@run.WeeklyReviewId?accountId=@run.TradingAccountId">Review</a> }
+                                @if (run.Status is WeeklyAutomationRunStatus.Failed or WeeklyAutomationRunStatus.CompletedWithoutAi)
+                                {
+                                    <button class="link-button" type="button" @onclick="() => RetryAsync(run.Id)" disabled="@(RetryingId == run.Id)">Retry</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button class="secondary" type="button" @onclick="PreviousAsync" disabled="@(Page.Page <= 1)">Previous</button>
+            <span>Page @Page.Page · @Page.TotalCount total runs</span>
+            <button class="secondary" type="button" @onclick="NextAsync" disabled="@(Page.Page * Page.PageSize >= Page.TotalCount)">Next</button>
+        </div>
+    }
+</section>
+
+@code {
+    private PagedResponse<WeeklyAutomationRunResponse>? Page { get; set; }
+    private int CurrentPage { get; set; } = 1;
+    private Guid? RetryingId { get; set; }
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        IsLoading = true; ErrorMessage = null;
+        try { Page = await ApiClient.GetWeeklyAutomationHistoryAsync(CurrentPage); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { IsLoading = false; }
+    }
+    private async Task RetryAsync(Guid id)
+    {
+        RetryingId = id; ErrorMessage = null; SuccessMessage = null;
+        try { _ = await ApiClient.RetryWeeklyAutomationRunAsync(id); SuccessMessage = "The incomplete automation run was queued for retry."; await LoadAsync(); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { RetryingId = null; }
+    }
+    private async Task PreviousAsync() { CurrentPage--; await LoadAsync(); }
+    private async Task NextAsync() { CurrentPage++; await LoadAsync(); }
+    private static string FormatStatus(WeeklyAutomationRunStatus status) => status switch
+    {
+        WeeklyAutomationRunStatus.CompletedWithoutAi => "Completed without AI",
+        WeeklyAutomationRunStatus.GeneratingStatistics => "Generating statistics",
+        WeeklyAutomationRunStatus.StatisticsCompleted => "Statistics completed",
+        WeeklyAutomationRunStatus.GeneratingAi => "Generating AI",
+        _ => status.ToString(),
+    };
+    private static string StatusClass(WeeklyAutomationRunStatus status) => status switch
+    {
+        WeeklyAutomationRunStatus.Completed => "success",
+        WeeklyAutomationRunStatus.CompletedWithoutAi => "warning",
+        WeeklyAutomationRunStatus.Failed or WeeklyAutomationRunStatus.Cancelled => "error",
+        _ => "processing",
+    };
+}

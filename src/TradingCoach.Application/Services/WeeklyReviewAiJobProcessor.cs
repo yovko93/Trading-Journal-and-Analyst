@@ -13,6 +13,7 @@ internal sealed class WeeklyReviewAiJobProcessor(
     IWeeklyReviewAiPromptCatalog promptCatalog,
     IWeeklyReviewAiOutputValidator validator,
     IAiCostEstimator costEstimator,
+    IWeeklyAutomationCompletionService automationCompletion,
     WeeklyReviewAiRuntimeSettings settings,
     IClock clock) : IWeeklyReviewAiJobProcessor
 {
@@ -82,6 +83,7 @@ internal sealed class WeeklyReviewAiJobProcessor(
                 totalUsage.ReasoningTokens, estimate?.Amount, estimate?.PricingVersion, clock.UtcNow);
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            await automationCompletion.AiCompletedAsync(analysis.Id, cancellationToken);
             return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -160,7 +162,8 @@ internal sealed class WeeklyReviewAiJobProcessor(
         AiProviderFailureCategory category, string errorCode, string safeReason, bool transient,
         string? providerRequestId, string? validationSummary, CancellationToken cancellationToken)
     {
-        if (transient && run.AttemptCount < run.MaxAttempts)
+        var terminal = !transient || run.AttemptCount >= run.MaxAttempts;
+        if (!terminal)
         {
             var next = clock.UtcNow.Add(Backoff(run));
             run.ScheduleRetry(category, errorCode, safeReason, next, providerRequestId, clock.UtcNow);
@@ -172,6 +175,8 @@ internal sealed class WeeklyReviewAiJobProcessor(
             analysis.Fail(category, errorCode, safeReason, validationSummary, clock.UtcNow);
         }
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (terminal)
+            await automationCompletion.AiFailedAsync(analysis.Id, errorCode, safeReason, cancellationToken);
     }
 
     private static TimeSpan Backoff(AgentRun run)

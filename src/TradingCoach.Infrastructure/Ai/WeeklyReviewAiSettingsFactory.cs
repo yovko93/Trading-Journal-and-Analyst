@@ -9,12 +9,20 @@ internal static class WeeklyReviewAiSettingsFactory
     {
         var weekly = configuration.GetSection("OpenAI:WeeklyReview");
         var pricing = new Dictionary<string, AiModelPricing>(StringComparer.Ordinal);
-        foreach (var model in configuration.GetSection("OpenAI:Pricing").GetChildren())
+        AddPricing(configuration.GetSection("OpenAI:Pricing"), pricing);
+        AddPricing(configuration.GetSection("AiPricing:Models"), pricing);
+
+        static void AddPricing(IConfigurationSection section, IDictionary<string, AiModelPricing> destination)
         {
-            pricing[model.Key] = new(
-                model.GetValue<decimal?>("InputPerMillionUsd"),
-                model.GetValue<decimal?>("CachedInputPerMillionUsd"),
-                model.GetValue<decimal?>("OutputPerMillionUsd"));
+            foreach (var model in section.GetChildren())
+            {
+                _ = DateOnly.TryParse(model["EffectiveFrom"], out var effectiveFrom);
+                destination[model.Key] = new(
+                    model.GetValue<decimal?>("InputPerMillionUsd"),
+                    model.GetValue<decimal?>("CachedInputPerMillionUsd"),
+                    model.GetValue<decimal?>("OutputPerMillionUsd"),
+                    effectiveFrom == default ? null : effectiveFrom);
+            }
         }
 
         var maxOutput = Math.Clamp(weekly.GetValue("MaxOutputTokens", 5000), 256, 20_000);
@@ -38,7 +46,8 @@ internal static class WeeklyReviewAiSettingsFactory
             Math.Clamp(weekly.GetValue("SetupDescriptionMaximumCharacters", 1000), 100, 5000),
             Math.Clamp(weekly.GetValue("MistakeNotesMaximumCharacters", 500), 50, 2000),
             Math.Clamp(weekly.GetValue("TotalUserTextMaximumCharacters", 12000), 1000, 100_000),
-            configuration["OpenAI:PricingVersion"] ?? "unconfigured",
+            configuration["AiPricing:CatalogVersion"]
+                ?? configuration["OpenAI:PricingVersion"] ?? "unconfigured",
             pricing);
     }
 }

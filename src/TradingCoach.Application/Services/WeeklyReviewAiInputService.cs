@@ -25,6 +25,25 @@ internal sealed class WeeklyReviewAiInputService(
     {
         var source = await sourceBuilder.BuildAsync(tradingAccountId, weeklyReviewId, cancellationToken);
         if (source is null) return null;
+        return Build(source, privacyOptions);
+    }
+
+    public async Task<WeeklyReviewAiInputPreview?> PreviewForUserAsync(
+        Guid userId,
+        Guid tradingAccountId,
+        Guid weeklyReviewId,
+        WeeklyReviewAiPrivacyOptions privacyOptions,
+        CancellationToken cancellationToken)
+    {
+        var source = await sourceBuilder.BuildForUserAsync(
+            userId, tradingAccountId, weeklyReviewId, cancellationToken);
+        return source is null ? null : Build(source, privacyOptions);
+    }
+
+    private WeeklyReviewAiInputPreview Build(
+        WeeklyReviewAiInput source,
+        WeeklyReviewAiPrivacyOptions privacyOptions)
+    {
         ValidateReadiness(source);
         var prompt = promptCatalog.Resolve(settings.PromptVersion, settings.OutputSchemaVersion);
         var remainingText = settings.TotalUserTextMaximumCharacters;

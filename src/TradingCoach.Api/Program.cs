@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using TradingCoach.Api.Errors;
 using TradingCoach.Api.Identity;
+using TradingCoach.Api.Health;
 using TradingCoach.Application;
 using TradingCoach.Application.Abstractions;
 using TradingCoach.Infrastructure;
@@ -20,7 +21,9 @@ builder.Services
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddHealthChecks().AddDbContextCheck<TradingCoachDbContext>();
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<TradingCoachDbContext>()
+    .AddCheck<OperationalConfigurationHealthCheck>("automation_configuration");
 builder.Services.AddTradingCoachApplication();
 builder.Services.AddTradingCoachInfrastructure(builder.Configuration);
 var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];

@@ -58,6 +58,10 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 builder.UseSetting("OpenAI:Pricing:test-model:InputPerMillionUsd", "2.0");
                 builder.UseSetting("OpenAI:Pricing:test-model:CachedInputPerMillionUsd", "0.5");
                 builder.UseSetting("OpenAI:Pricing:test-model:OutputPerMillionUsd", "10.0");
+                builder.UseSetting("AiPricing:CatalogVersion", "test-pricing-v1");
+                builder.UseSetting("AiPricing:Models:test-model:InputPerMillionUsd", "2.0");
+                builder.UseSetting("AiPricing:Models:test-model:CachedInputPerMillionUsd", "0.5");
+                builder.UseSetting("AiPricing:Models:test-model:OutputPerMillionUsd", "10.0");
                 builder.ConfigureServices(services =>
                 {
                     if (aiProvider is not null)

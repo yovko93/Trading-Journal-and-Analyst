@@ -270,3 +270,69 @@ public enum AiProviderFailureCategory
     Cancelled,
     Unknown,
 }
+
+public enum ScheduledJobType
+{
+    GenerateWeeklyReview,
+    DispatchNotification,
+}
+
+public enum ScheduledJobStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+public enum WeeklyAutomationRunStatus
+{
+    Pending,
+    GeneratingStatistics,
+    StatisticsCompleted,
+    GeneratingAi,
+    Completed,
+    CompletedWithoutAi,
+    Failed,
+    Cancelled,
+}
+
+public enum NotificationType
+{
+    WeeklyReviewReady,
+    WeeklyAiReviewReady,
+    WeeklyAutomationPartialFailure,
+    WeeklyAutomationFailed,
+    AiAnalysisFailed,
+    System,
+}
+
+public enum NotificationSeverity
+{
+    Informational,
+    Success,
+    Warning,
+    Error,
+}
+
+public enum NotificationChannel
+{
+    InApp,
+    Email,
+}
+
+public enum NotificationDeliveryStatus
+{
+    Pending,
+    Sent,
+    Failed,
+    Disabled,
+}
+
+public enum NotificationFailureCategory
+{
+    Transient,
+    Permanent,
+    Configuration,
+}

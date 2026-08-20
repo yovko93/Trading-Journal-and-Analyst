@@ -1,0 +1,79 @@
+@page "/notifications"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Notifications | TradingCoach</PageTitle>
+
+<div class="page-heading">
+    <div><h1>Notifications</h1><p class="muted">Weekly automation completion, partial success, and failure messages.</p></div>
+    <button class="secondary" type="button" @onclick="MarkAllReadAsync" disabled="@(IsLoading || Page is null)">Mark all read</button>
+</div>
+
+@if (ErrorMessage is not null) { <div class="alert error">@ErrorMessage</div> }
+
+<section class="panel">
+    <div class="panel-title-row notification-filters">
+        <label class="inline-check"><input type="checkbox" checked="@UnreadOnly" @onchange="UnreadChangedAsync" /> Unread only</label>
+        <button class="secondary" type="button" @onclick="LoadAsync" disabled="@IsLoading">Refresh</button>
+    </div>
+    @if (IsLoading) { <p class="muted">Loading notifications…</p> }
+    else if (Page is null || Page.Items.Count == 0) { <div class="empty-state">No notifications match this filter.</div> }
+    else
+    {
+        <div class="notification-list">
+            @foreach (var item in Page.Items)
+            {
+                <article class="notification-card @(item.IsRead ? "read" : "unread")">
+                    <div class="notification-icon @SeverityClass(item.Severity)" aria-hidden="true">@SeverityIcon(item.Severity)</div>
+                    <div>
+                        <div class="notification-title"><strong>@item.Title</strong><span class="status @SeverityClass(item.Severity)">@item.Type</span></div>
+                        <p>@item.Message</p>
+                        <small>@item.CreatedAt.ToLocalTime().ToString("f")</small>
+                    </div>
+                    <div class="notification-actions">
+                        @if (!item.IsRead) { <button class="link-button" type="button" @onclick="() => MarkReadAsync(item.Id)">Mark read</button> }
+                        @if (item.ActionUrl is not null) { <button class="secondary" type="button" @onclick="() => OpenAsync(item)">Open</button> }
+                    </div>
+                </article>
+            }
+        </div>
+        <div class="pagination">
+            <button class="secondary" type="button" @onclick="PreviousAsync" disabled="@(Page.Page <= 1)">Previous</button>
+            <span>Page @Page.Page · @Page.TotalCount total</span>
+            <button class="secondary" type="button" @onclick="NextAsync" disabled="@(Page.Page * Page.PageSize >= Page.TotalCount)">Next</button>
+        </div>
+    }
+</section>
+
+@code {
+    private PagedResponse<NotificationResponse>? Page { get; set; }
+    private bool UnreadOnly { get; set; }
+    private int CurrentPage { get; set; } = 1;
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        IsLoading = true; ErrorMessage = null;
+        try { Page = await ApiClient.GetNotificationsAsync(CurrentPage, isRead: UnreadOnly ? false : null); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; }
+        finally { IsLoading = false; }
+    }
+    private async Task UnreadChangedAsync(ChangeEventArgs args) { UnreadOnly = args.Value is true; CurrentPage = 1; await LoadAsync(); }
+    private async Task MarkReadAsync(Guid id) { try { _ = await ApiClient.MarkNotificationReadAsync(id); await LoadAsync(); } catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; } }
+    private async Task MarkAllReadAsync() { try { _ = await ApiClient.MarkAllNotificationsReadAsync(); await LoadAsync(); } catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { ErrorMessage = exception.Message; } }
+    private async Task OpenAsync(NotificationResponse item) { if (!item.IsRead) _ = await ApiClient.MarkNotificationReadAsync(item.Id); Navigation.NavigateTo(item.ActionUrl!); }
+    private async Task PreviousAsync() { CurrentPage--; await LoadAsync(); }
+    private async Task NextAsync() { CurrentPage++; await LoadAsync(); }
+    private static string SeverityClass(NotificationSeverity severity) => severity switch
+    {
+        NotificationSeverity.Success => "success", NotificationSeverity.Warning => "warning",
+        NotificationSeverity.Error => "error", _ => "processing",
+    };
+    private static string SeverityIcon(NotificationSeverity severity) => severity switch
+    {
+        NotificationSeverity.Success => "✓", NotificationSeverity.Warning => "!",
+        NotificationSeverity.Error => "×", _ => "i",
+    };
+}
