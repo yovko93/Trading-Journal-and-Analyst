@@ -386,6 +386,1049 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("DefinitionEffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("definition_effective_from");
+
+                    b.Property<DateTimeOffset?>("DefinitionEffectiveTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("definition_effective_to");
+
+                    b.Property<DateTimeOffset>("ExpirationAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expiration_at");
+
+                    b.Property<string>("ExpirationMonthCode")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)")
+                        .HasColumnName("expiration_month_code");
+
+                    b.Property<int>("ExpirationYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("expiration_year");
+
+                    b.Property<DateTimeOffset?>("FirstTradeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_trade_at");
+
+                    b.Property<Guid>("FuturesProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_product_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsOutright")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_outright");
+
+                    b.Property<DateTimeOffset?>("LastTradeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_trade_at");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<long?>("ProviderInstrumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("provider_instrument_id");
+
+                    b.Property<string>("ProviderSymbol")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("provider_symbol");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("symbol");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_futures_contracts");
+
+                    b.HasIndex("FuturesProductId", "ExpirationAt")
+                        .HasDatabaseName("ix_futures_contracts_futures_product_id_expiration_at");
+
+                    b.HasIndex("FuturesProductId", "Symbol")
+                        .IsUnique()
+                        .HasDatabaseName("ix_futures_contracts_futures_product_id_symbol");
+
+                    b.HasIndex("IsActive", "ExpirationAt")
+                        .HasDatabaseName("ix_futures_contracts_is_active_expiration_at");
+
+                    b.HasIndex("Provider", "ProviderInstrumentId")
+                        .HasDatabaseName("ix_futures_contracts_provider_provider_instrument_id");
+
+                    b.ToTable("futures_contracts", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContractProviderIdentity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateTimeOffset?>("EffectiveTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to");
+
+                    b.Property<Guid>("FuturesContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_contract_id");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<long?>("ProviderInstrumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("provider_instrument_id");
+
+                    b.Property<string>("ProviderSymbol")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("provider_symbol");
+
+                    b.HasKey("Id")
+                        .HasName("pk_futures_contract_provider_identities");
+
+                    b.HasIndex("FuturesContractId", "Provider", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_futures_contract_provider_identities_futures_contract_id_pr");
+
+                    b.HasIndex("Provider", "ProviderInstrumentId", "EffectiveFrom")
+                        .HasDatabaseName("ix_futures_contract_provider_identities_provider_provider_inst");
+
+                    b.ToTable("futures_contract_provider_identities", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContractRoll", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at");
+
+                    b.Property<Guid>("FromContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_contract_id");
+
+                    b.Property<Guid>("FuturesProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_product_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RollRule")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("roll_rule");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("ToContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_contract_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_futures_contract_rolls");
+
+                    b.HasIndex("FromContractId")
+                        .HasDatabaseName("ix_futures_contract_rolls_from_contract_id");
+
+                    b.HasIndex("ToContractId")
+                        .HasDatabaseName("ix_futures_contract_rolls_to_contract_id");
+
+                    b.HasIndex("FuturesProductId", "RollRule", "EffectiveAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_futures_contract_rolls_futures_product_id_roll_rule_effecti");
+
+                    b.ToTable("futures_contract_rolls", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Exchange")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("exchange");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("PointValue")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("point_value");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<decimal>("TickSize")
+                        .HasPrecision(18, 9)
+                        .HasColumnType("numeric(18,9)")
+                        .HasColumnName("tick_size");
+
+                    b.Property<decimal>("TickValue")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("tick_value");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_futures_products");
+
+                    b.HasIndex("IsActive")
+                        .HasDatabaseName("ix_futures_products_is_active");
+
+                    b.HasIndex("RootSymbol")
+                        .IsUnique()
+                        .HasDatabaseName("ix_futures_products_root_symbol");
+
+                    b.ToTable("futures_products", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_futures_products_point_value", "point_value > 0");
+
+                            t.HasCheckConstraint("ck_futures_products_tick_size", "tick_size > 0");
+
+                            t.HasCheckConstraint("ck_futures_products_tick_value", "tick_value > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("7f4f26e9-7041-4b74-8ea3-5e55a72b9a01"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "USD",
+                            Exchange = "CME",
+                            IsActive = true,
+                            Name = "E-mini Nasdaq-100 Futures",
+                            PointValue = 20m,
+                            RootSymbol = "NQ",
+                            TickSize = 0.25m,
+                            TickValue = 5m,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7f4f26e9-7041-4b74-8ea3-5e55a72b9a02"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "USD",
+                            Exchange = "CME",
+                            IsActive = true,
+                            Name = "E-mini S&P 500 Futures",
+                            PointValue = 50m,
+                            RootSymbol = "ES",
+                            TickSize = 0.25m,
+                            TickValue = 12.50m,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7f4f26e9-7041-4b74-8ea3-5e55a72b9a03"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "USD",
+                            Exchange = "CBOT/CME Group",
+                            IsActive = true,
+                            Name = "E-mini Dow Futures",
+                            PointValue = 5m,
+                            RootSymbol = "YM",
+                            TickSize = 1m,
+                            TickValue = 5m,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctAnalysisRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AnalysisInputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("analysis_input_hash")
+                        .IsFixedLength();
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("BaseTimeframe")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("base_timeframe");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ConfigurationVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("configuration_version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<int>("FeatureCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("feature_count");
+
+                    b.Property<DateTimeOffset>("FromUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from_utc");
+
+                    b.Property<Guid?>("FuturesContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_contract_id");
+
+                    b.Property<bool>("IsStale")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_stale");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("lease_owner");
+
+                    b.Property<string>("MarketDataInputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("market_data_input_hash")
+                        .IsFixedLength();
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<int>("ProcessedBarCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("processed_bar_count");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<string>("StaleReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("stale_reason");
+
+                    b.Property<DateTimeOffset?>("StaleSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stale_since");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("ToUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to_utc");
+
+                    b.Property<int>("TotalBarCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_bar_count");
+
+                    b.Property<int>("WarningCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("warning_count");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_analysis_runs");
+
+                    b.HasIndex("AnalysisInputHash")
+                        .HasDatabaseName("ix_ict_analysis_runs_analysis_input_hash");
+
+                    b.HasIndex("FuturesContractId")
+                        .HasDatabaseName("ix_ict_analysis_runs_futures_contract_id");
+
+                    b.HasIndex("LeaseExpiresAt")
+                        .HasDatabaseName("ix_ict_analysis_runs_lease_expires_at");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_ict_analysis_runs_status_created_at");
+
+                    b.HasIndex("RootSymbol", "FromUtc", "ToUtc")
+                        .HasDatabaseName("ix_ict_analysis_runs_root_symbol_from_utc_to_utc");
+
+                    b.ToTable("ict_analysis_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ict_analysis_runs_attempts", "attempt_count >= 0 AND max_attempts > 0 AND attempt_count <= max_attempts");
+
+                            t.HasCheckConstraint("ck_ict_analysis_runs_counts", "feature_count >= 0 AND warning_count >= 0 AND processed_bar_count >= 0 AND total_bar_count >= 0");
+
+                            t.HasCheckConstraint("ck_ict_analysis_runs_period", "to_utc > from_utc");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctAnalysisWarning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("FromUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from_utc");
+
+                    b.Property<Guid>("IctAnalysisRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_analysis_run_id");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset?>("ToUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_analysis_warnings");
+
+                    b.HasIndex("IctAnalysisRunId", "Code")
+                        .HasDatabaseName("ix_ict_analysis_warnings_ict_analysis_run_id_code");
+
+                    b.ToTable("ict_analysis_warnings", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeature", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AlgorithmCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("algorithm_code");
+
+                    b.Property<string>("AlgorithmVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("algorithm_version");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at_utc");
+
+                    b.Property<string>("ContractSymbol")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("contract_symbol");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("DetectedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_at_utc");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evidence_json");
+
+                    b.Property<string>("FeatureType")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("feature_type");
+
+                    b.Property<Guid>("IctAnalysisRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_analysis_run_id");
+
+                    b.Property<DateTimeOffset?>("InvalidatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invalidated_at_utc");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("price");
+
+                    b.Property<decimal?>("PriceHigh")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("price_high");
+
+                    b.Property<decimal?>("PriceLow")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("price_low");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("state");
+
+                    b.Property<decimal?>("Strength")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("strength");
+
+                    b.Property<string>("Timeframe")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("timeframe");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_features");
+
+                    b.HasIndex("State", "FeatureType")
+                        .HasDatabaseName("ix_ict_features_state_feature_type");
+
+                    b.HasIndex("IctAnalysisRunId", "FeatureType", "DetectedAtUtc")
+                        .HasDatabaseName("ix_ict_features_ict_analysis_run_id_feature_type_detected_at_u");
+
+                    b.HasIndex("RootSymbol", "FeatureType", "DetectedAtUtc")
+                        .HasDatabaseName("ix_ict_features_root_symbol_feature_type_detected_at_utc");
+
+                    b.ToTable("ict_features", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ict_features_price_bounds", "price_low IS NULL OR price_high IS NULL OR price_low <= price_high");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeatureBarReference", b =>
+                {
+                    b.Property<Guid>("IctFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_feature_id");
+
+                    b.Property<Guid>("MarketBarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("market_bar_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("role");
+
+                    b.HasKey("IctFeatureId", "MarketBarId", "Role")
+                        .HasName("pk_ict_feature_bar_references");
+
+                    b.HasIndex("MarketBarId")
+                        .HasDatabaseName("ix_ict_feature_bar_references_market_bar_id");
+
+                    b.ToTable("ict_feature_bar_references", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeatureSourceReference", b =>
+                {
+                    b.Property<Guid>("IctFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_feature_id");
+
+                    b.Property<Guid>("SourceFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_feature_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("role");
+
+                    b.HasKey("IctFeatureId", "SourceFeatureId", "Role")
+                        .HasName("pk_ict_feature_source_references");
+
+                    b.HasIndex("SourceFeatureId")
+                        .HasDatabaseName("ix_ict_feature_source_references_source_feature_id");
+
+                    b.ToTable("ict_feature_source_references", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("direction");
+
+                    b.Property<decimal?>("EntryZoneHigh")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("entry_zone_high");
+
+                    b.Property<decimal?>("EntryZoneLow")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("entry_zone_low");
+
+                    b.Property<DateTimeOffset>("EvaluatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at_utc");
+
+                    b.Property<bool>("FvgPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fvg_present");
+
+                    b.Property<bool>("HtfAligned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("htf_aligned");
+
+                    b.Property<Guid>("IctAnalysisRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_analysis_run_id");
+
+                    b.Property<Guid?>("InvalidationFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invalidation_feature_id");
+
+                    b.Property<decimal?>("InvalidationPrice")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("invalidation_price");
+
+                    b.Property<string>("InvalidationRuleCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("invalidation_rule_code");
+
+                    b.Property<string>("ModelCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("model_code");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<string>("RuleSetVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("rule_set_version");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<string>("SessionCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("session_code");
+
+                    b.Property<bool>("SmtPresent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("smt_present");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_scenarios");
+
+                    b.HasIndex("IctAnalysisRunId", "Score")
+                        .HasDatabaseName("ix_ict_scenarios_ict_analysis_run_id_score");
+
+                    b.HasIndex("IctAnalysisRunId", "State")
+                        .HasDatabaseName("ix_ict_scenarios_ict_analysis_run_id_state");
+
+                    b.HasIndex("RootSymbol", "EvaluatedAtUtc")
+                        .HasDatabaseName("ix_ict_scenarios_root_symbol_evaluated_at_utc");
+
+                    b.HasIndex("ModelCode", "Direction", "Score")
+                        .HasDatabaseName("ix_ict_scenarios_model_code_direction_score");
+
+                    b.HasIndex("SessionCode", "HtfAligned", "SmtPresent", "FvgPresent")
+                        .HasDatabaseName("ix_ict_scenarios_session_code_htf_aligned_smt_present_fvg_pres");
+
+                    b.ToTable("ict_scenarios", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ict_scenarios_entry_zone", "entry_zone_low IS NULL OR entry_zone_high IS NULL OR entry_zone_low <= entry_zone_high");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioFactor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evidence_json");
+
+                    b.Property<Guid>("IctScenarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_scenario_id");
+
+                    b.Property<string>("RuleCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("rule_code");
+
+                    b.Property<bool>("Satisfied")
+                        .HasColumnType("boolean")
+                        .HasColumnName("satisfied");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer")
+                        .HasColumnName("weight");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_scenario_factors");
+
+                    b.HasIndex("IctScenarioId", "RuleCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ict_scenario_factors_ict_scenario_id_rule_code");
+
+                    b.ToTable("ict_scenario_factors", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioFeatureReference", b =>
+                {
+                    b.Property<Guid>("IctScenarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_scenario_id");
+
+                    b.Property<Guid>("IctFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_feature_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("role");
+
+                    b.HasKey("IctScenarioId", "IctFeatureId", "Role")
+                        .HasName("pk_ict_scenario_feature_references");
+
+                    b.HasIndex("IctFeatureId")
+                        .HasDatabaseName("ix_ict_scenario_feature_references_ict_feature_id");
+
+                    b.ToTable("ict_scenario_feature_references", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioObjective", b =>
+                {
+                    b.Property<Guid>("IctScenarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_scenario_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("price");
+
+                    b.Property<Guid>("SourceFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_feature_id");
+
+                    b.HasKey("IctScenarioId", "Sequence")
+                        .HasName("pk_ict_scenario_objectives");
+
+                    b.HasIndex("SourceFeatureId")
+                        .HasDatabaseName("ix_ict_scenario_objectives_source_feature_id");
+
+                    b.ToTable("ict_scenario_objectives", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioOutcome", b =>
+                {
+                    b.Property<Guid>("IctScenarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_scenario_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("FirstTargetHitAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_target_hit_at_utc");
+
+                    b.Property<DateTimeOffset?>("InvalidationHitAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invalidation_hit_at_utc");
+
+                    b.Property<decimal?>("MaximumAdverseExcursion")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("maximum_adverse_excursion");
+
+                    b.Property<decimal?>("MaximumFavorableExcursion")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("maximum_favorable_excursion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("TriggeredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("triggered_at_utc");
+
+                    b.HasKey("IctScenarioId")
+                        .HasName("pk_ict_scenario_outcomes");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_ict_scenario_outcomes_status");
+
+                    b.ToTable("ict_scenario_outcomes", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctSessionRange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Close")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("close");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EndUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_utc");
+
+                    b.Property<decimal>("High")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("high");
+
+                    b.Property<Guid>("IctAnalysisRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_analysis_run_id");
+
+                    b.Property<decimal>("Low")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("low");
+
+                    b.Property<decimal>("Open")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("open");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<string>("SessionCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("session_code");
+
+                    b.Property<DateTimeOffset>("StartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_utc");
+
+                    b.Property<DateOnly>("TradingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("trading_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_session_ranges");
+
+                    b.HasIndex("IctAnalysisRunId", "RootSymbol", "SessionCode", "TradingDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ict_session_ranges_ict_analysis_run_id_root_symbol_session_");
+
+                    b.ToTable("ict_session_ranges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ict_session_ranges_values", "end_utc > start_utc AND low <= high");
+                        });
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -680,6 +1723,617 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_imported_executions_quantity_positive", "quantity > 0");
 
                             t.HasCheckConstraint("ck_imported_executions_source_row_positive", "source_row_number > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiquidityPool", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ExpectedSweepDirection")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("expected_sweep_direction");
+
+                    b.Property<DateTimeOffset>("FormedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("formed_at_utc");
+
+                    b.Property<Guid>("IctAnalysisRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ict_analysis_run_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsSwept")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_swept");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("price");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<Guid>("SourceFeatureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_feature_id");
+
+                    b.Property<DateTimeOffset?>("SweptAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("swept_at_utc");
+
+                    b.Property<int>("TouchCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch_count");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ict_liquidity_pools");
+
+                    b.HasIndex("SourceFeatureId")
+                        .HasDatabaseName("ix_ict_liquidity_pools_source_feature_id");
+
+                    b.HasIndex("IctAnalysisRunId", "Type", "FormedAtUtc")
+                        .HasDatabaseName("ix_ict_liquidity_pools_ict_analysis_run_id_type_formed_at_utc");
+
+                    b.HasIndex("RootSymbol", "IsActive", "Price")
+                        .HasDatabaseName("ix_ict_liquidity_pools_root_symbol_is_active_price");
+
+                    b.ToTable("ict_liquidity_pools", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ict_liquidity_pools_touch_count", "touch_count > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketBar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Close")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("close");
+
+                    b.Property<DateTimeOffset>("CloseTimeUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("close_time_utc");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FuturesContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_contract_id");
+
+                    b.Property<Guid>("FuturesProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_product_id");
+
+                    b.Property<decimal>("High")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("high");
+
+                    b.Property<decimal>("Low")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("low");
+
+                    b.Property<decimal>("Open")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("open");
+
+                    b.Property<DateTimeOffset>("OpenTimeUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("open_time_utc");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ProviderDataset")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("provider_dataset");
+
+                    b.Property<long?>("ProviderInstrumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("provider_instrument_id");
+
+                    b.Property<DateTimeOffset>("ProviderUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("provider_updated_at");
+
+                    b.Property<string>("QualityStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("quality_status");
+
+                    b.Property<Guid>("SourceIngestionRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_ingestion_run_id");
+
+                    b.Property<string>("Timeframe")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("timeframe");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("Volume")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)")
+                        .HasColumnName("volume");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_bars");
+
+                    b.HasIndex("SourceIngestionRunId")
+                        .HasDatabaseName("ix_market_bars_source_ingestion_run_id");
+
+                    b.HasIndex("QualityStatus", "OpenTimeUtc")
+                        .HasDatabaseName("ix_market_bars_quality_status_open_time_utc");
+
+                    b.HasIndex("FuturesContractId", "Timeframe", "OpenTimeUtc")
+                        .IsUnique()
+                        .HasDatabaseName("ix_market_bars_futures_contract_id_timeframe_open_time_utc");
+
+                    b.HasIndex("FuturesProductId", "Timeframe", "OpenTimeUtc")
+                        .HasDatabaseName("ix_market_bars_futures_product_id_timeframe_open_time_utc");
+
+                    b.ToTable("market_bars", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_market_bars_time", "close_time_utc > open_time_utc");
+
+                            t.HasCheckConstraint("ck_market_bars_volume", "volume >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketBarRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("IngestionRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ingestion_run_id");
+
+                    b.Property<Guid>("MarketBarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("market_bar_id");
+
+                    b.Property<decimal>("PreviousClose")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("previous_close");
+
+                    b.Property<decimal>("PreviousHigh")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("previous_high");
+
+                    b.Property<decimal>("PreviousLow")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("previous_low");
+
+                    b.Property<decimal>("PreviousOpen")
+                        .HasPrecision(20, 9)
+                        .HasColumnType("numeric(20,9)")
+                        .HasColumnName("previous_open");
+
+                    b.Property<string>("PreviousQualityStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("previous_quality_status");
+
+                    b.Property<decimal>("PreviousVolume")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)")
+                        .HasColumnName("previous_volume");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_bar_revisions");
+
+                    b.HasIndex("IngestionRunId")
+                        .HasDatabaseName("ix_market_bar_revisions_ingestion_run_id");
+
+                    b.HasIndex("MarketBarId", "CreatedAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_market_bar_revisions_market_bar_id_created_at");
+
+                    b.ToTable("market_bar_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketCalendarOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<TimeOnly?>("CloseLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("close_local");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<TimeOnly?>("OpenLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("open_local");
+
+                    b.Property<string>("Product")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("product");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_calendar_overrides");
+
+                    b.HasIndex("Product", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_market_calendar_overrides_product_date");
+
+                    b.ToTable("market_calendar_overrides", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketDataGap", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DetectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_at");
+
+                    b.Property<int>("ExpectedMissingBars")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_missing_bars");
+
+                    b.Property<DateTimeOffset>("FromUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from_utc");
+
+                    b.Property<Guid>("FuturesContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_contract_id");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Timeframe")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("timeframe");
+
+                    b.Property<DateTimeOffset>("ToUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_data_gaps");
+
+                    b.HasIndex("Status", "FuturesContractId")
+                        .HasDatabaseName("ix_market_data_gaps_status_futures_contract_id");
+
+                    b.HasIndex("FuturesContractId", "Timeframe", "FromUtc", "ToUtc")
+                        .IsUnique()
+                        .HasDatabaseName("ix_market_data_gaps_futures_contract_id_timeframe_from_utc_to_");
+
+                    b.ToTable("market_data_gaps", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketDataIngestionRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DuplicateCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("duplicate_count");
+
+                    b.Property<DateTimeOffset?>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateTimeOffset?>("EffectiveTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<Guid?>("FuturesContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("futures_contract_id");
+
+                    b.Property<int>("GapCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("gap_count");
+
+                    b.Property<int>("InsertedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("inserted_count");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<int>("ProviderRecordCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("provider_record_count");
+
+                    b.Property<string>("ProviderRequestId")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("provider_request_id");
+
+                    b.Property<int>("RejectedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("rejected_count");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<DateTimeOffset>("RequestedFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_from");
+
+                    b.Property<DateTimeOffset>("RequestedTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_to");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Timeframe")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("timeframe");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<int>("UpdatedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_count");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_data_ingestion_runs");
+
+                    b.HasIndex("FuturesContractId")
+                        .HasDatabaseName("ix_market_data_ingestion_runs_futures_contract_id");
+
+                    b.HasIndex("RequestedByUserId")
+                        .HasDatabaseName("ix_market_data_ingestion_runs_requested_by_user_id");
+
+                    b.HasIndex("RootSymbol", "StartedAt")
+                        .HasDatabaseName("ix_market_data_ingestion_runs_root_symbol_started_at");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_market_data_ingestion_runs_status_created_at");
+
+                    b.ToTable("market_data_ingestion_runs", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketDataJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<Guid?>("IngestionRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ingestion_run_id");
+
+                    b.Property<string>("JobType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("job_type");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("lease_owner");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<int>("ProcessedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("processed_count");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("request_json");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<DateTimeOffset>("ScheduledFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_for");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TotalCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_count");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_market_data_jobs");
+
+                    b.HasIndex("LeaseExpiresAt")
+                        .HasDatabaseName("ix_market_data_jobs_lease_expires_at");
+
+                    b.HasIndex("RequestedByUserId", "CreatedAt")
+                        .HasDatabaseName("ix_market_data_jobs_requested_by_user_id_created_at");
+
+                    b.HasIndex("Status", "ScheduledFor")
+                        .HasDatabaseName("ix_market_data_jobs_status_scheduled_for");
+
+                    b.ToTable("market_data_jobs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_market_data_jobs_attempts", "attempt_count >= 0 AND max_attempts > 0 AND attempt_count <= max_attempts");
                         });
                 });
 
@@ -3147,6 +4801,227 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_identity_user_tokens_identity_users_user_id");
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContract", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesProduct", "FuturesProduct")
+                        .WithMany("Contracts")
+                        .HasForeignKey("FuturesProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_futures_contracts_futures_products_futures_product_id");
+
+                    b.Navigation("FuturesProduct");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContractProviderIdentity", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "FuturesContract")
+                        .WithMany("ProviderIdentities")
+                        .HasForeignKey("FuturesContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_futures_contract_provider_identities_futures_contracts_futu");
+
+                    b.Navigation("FuturesContract");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContractRoll", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "FromContract")
+                        .WithMany()
+                        .HasForeignKey("FromContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_futures_contract_rolls_futures_contracts_from_contract_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesProduct", "FuturesProduct")
+                        .WithMany()
+                        .HasForeignKey("FuturesProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_futures_contract_rolls_futures_products_futures_product_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "ToContract")
+                        .WithMany()
+                        .HasForeignKey("ToContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_futures_contract_rolls_futures_contracts_to_contract_id");
+
+                    b.Navigation("FromContract");
+
+                    b.Navigation("FuturesProduct");
+
+                    b.Navigation("ToContract");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctAnalysisRun", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "FuturesContract")
+                        .WithMany()
+                        .HasForeignKey("FuturesContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ict_analysis_runs_futures_contracts_futures_contract_id");
+
+                    b.Navigation("FuturesContract");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctAnalysisWarning", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctAnalysisRun", "IctAnalysisRun")
+                        .WithMany("Warnings")
+                        .HasForeignKey("IctAnalysisRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_analysis_warnings_ict_analysis_runs_ict_analysis_run_id");
+
+                    b.Navigation("IctAnalysisRun");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeature", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctAnalysisRun", "IctAnalysisRun")
+                        .WithMany("Features")
+                        .HasForeignKey("IctAnalysisRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_features_ict_analysis_runs_ict_analysis_run_id");
+
+                    b.Navigation("IctAnalysisRun");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeatureBarReference", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctFeature", "IctFeature")
+                        .WithMany("BarReferences")
+                        .HasForeignKey("IctFeatureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_feature_bar_references_ict_features_ict_feature_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.MarketBar", "MarketBar")
+                        .WithMany()
+                        .HasForeignKey("MarketBarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_feature_bar_references_market_bars_market_bar_id");
+
+                    b.Navigation("IctFeature");
+
+                    b.Navigation("MarketBar");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeatureSourceReference", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctFeature", "IctFeature")
+                        .WithMany("SourceReferences")
+                        .HasForeignKey("IctFeatureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_feature_source_references_ict_features_ict_feature_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.IctFeature", "SourceFeature")
+                        .WithMany()
+                        .HasForeignKey("SourceFeatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_feature_source_references_ict_features_source_feature_id");
+
+                    b.Navigation("IctFeature");
+
+                    b.Navigation("SourceFeature");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenario", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctAnalysisRun", "IctAnalysisRun")
+                        .WithMany("Scenarios")
+                        .HasForeignKey("IctAnalysisRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenarios_ict_analysis_runs_ict_analysis_run_id");
+
+                    b.Navigation("IctAnalysisRun");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioFactor", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctScenario", "IctScenario")
+                        .WithMany("Factors")
+                        .HasForeignKey("IctScenarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenario_factors_ict_scenarios_ict_scenario_id");
+
+                    b.Navigation("IctScenario");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioFeatureReference", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctFeature", "IctFeature")
+                        .WithMany("ScenarioReferences")
+                        .HasForeignKey("IctFeatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenario_feature_references_ict_features_ict_feature_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.IctScenario", "IctScenario")
+                        .WithMany("FeatureReferences")
+                        .HasForeignKey("IctScenarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenario_feature_references_ict_scenarios_ict_scenario_");
+
+                    b.Navigation("IctFeature");
+
+                    b.Navigation("IctScenario");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioObjective", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctScenario", "IctScenario")
+                        .WithMany("Objectives")
+                        .HasForeignKey("IctScenarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenario_objectives_ict_scenarios_ict_scenario_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.IctFeature", "SourceFeature")
+                        .WithMany()
+                        .HasForeignKey("SourceFeatureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenario_objectives_ict_features_source_feature_id");
+
+                    b.Navigation("IctScenario");
+
+                    b.Navigation("SourceFeature");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenarioOutcome", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctScenario", "IctScenario")
+                        .WithOne("Outcome")
+                        .HasForeignKey("TradingCoach.Domain.Entities.IctScenarioOutcome", "IctScenarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_scenario_outcomes_ict_scenarios_ict_scenario_id");
+
+                    b.Navigation("IctScenario");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctSessionRange", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctAnalysisRun", "IctAnalysisRun")
+                        .WithMany()
+                        .HasForeignKey("IctAnalysisRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_session_ranges_ict_analysis_runs_ict_analysis_run_id");
+
+                    b.Navigation("IctAnalysisRun");
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>
                 {
                     b.HasOne("TradingCoach.Domain.Entities.TradingAccount", "TradingAccount")
@@ -3206,6 +5081,116 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("Trade");
 
                     b.Navigation("TradingAccount");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiquidityPool", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.IctAnalysisRun", "IctAnalysisRun")
+                        .WithMany()
+                        .HasForeignKey("IctAnalysisRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_liquidity_pools_ict_analysis_runs_ict_analysis_run_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.IctFeature", "SourceFeature")
+                        .WithMany()
+                        .HasForeignKey("SourceFeatureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ict_liquidity_pools_ict_features_source_feature_id");
+
+                    b.Navigation("IctAnalysisRun");
+
+                    b.Navigation("SourceFeature");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketBar", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "FuturesContract")
+                        .WithMany()
+                        .HasForeignKey("FuturesContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_bars_futures_contracts_futures_contract_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesProduct", "FuturesProduct")
+                        .WithMany()
+                        .HasForeignKey("FuturesProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_bars_futures_products_futures_product_id");
+
+                    b.HasOne("TradingCoach.Domain.Entities.MarketDataIngestionRun", "SourceIngestionRun")
+                        .WithMany()
+                        .HasForeignKey("SourceIngestionRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_bars_market_data_ingestion_runs_source_ingestion_run");
+
+                    b.Navigation("FuturesContract");
+
+                    b.Navigation("FuturesProduct");
+
+                    b.Navigation("SourceIngestionRun");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketBarRevision", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.MarketDataIngestionRun", "IngestionRun")
+                        .WithMany()
+                        .HasForeignKey("IngestionRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_bar_revisions_market_data_ingestion_runs_ingestion_r");
+
+                    b.HasOne("TradingCoach.Domain.Entities.MarketBar", "MarketBar")
+                        .WithMany()
+                        .HasForeignKey("MarketBarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_bar_revisions_market_bars_market_bar_id");
+
+                    b.Navigation("IngestionRun");
+
+                    b.Navigation("MarketBar");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketDataGap", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "FuturesContract")
+                        .WithMany()
+                        .HasForeignKey("FuturesContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_market_data_gaps_futures_contracts_futures_contract_id");
+
+                    b.Navigation("FuturesContract");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketDataIngestionRun", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.FuturesContract", "FuturesContract")
+                        .WithMany()
+                        .HasForeignKey("FuturesContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_market_data_ingestion_runs_futures_contracts_futures_contra");
+
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_market_data_ingestion_runs_identity_users_requested_by_user");
+
+                    b.Navigation("FuturesContract");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.MarketDataJob", b =>
+                {
+                    b.HasOne("TradingCoach.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_market_data_jobs_identity_users_requested_by_user_id");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.NotificationDelivery", b =>
@@ -3626,6 +5611,45 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("TradingCoach.Domain.Entities.AgentRun", b =>
                 {
                     b.Navigation("WeeklyReviewAiAnalysis");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesContract", b =>
+                {
+                    b.Navigation("ProviderIdentities");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.FuturesProduct", b =>
+                {
+                    b.Navigation("Contracts");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctAnalysisRun", b =>
+                {
+                    b.Navigation("Features");
+
+                    b.Navigation("Scenarios");
+
+                    b.Navigation("Warnings");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctFeature", b =>
+                {
+                    b.Navigation("BarReferences");
+
+                    b.Navigation("ScenarioReferences");
+
+                    b.Navigation("SourceReferences");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.IctScenario", b =>
+                {
+                    b.Navigation("Factors");
+
+                    b.Navigation("FeatureReferences");
+
+                    b.Navigation("Objectives");
+
+                    b.Navigation("Outcome");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.ImportBatch", b =>

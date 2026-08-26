@@ -283,6 +283,106 @@ public interface ITradingCoachDbContext
     Task<bool> UserNotificationExistsAsync(Guid userId, NotificationType type,
         Guid? automationRunId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    Task<IReadOnlyList<FuturesProduct>> ListFuturesProductsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<FuturesProduct?> FindFuturesProductAsync(string rootSymbol, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IReadOnlyList<FuturesContract>> ListFuturesContractsAsync(Guid futuresProductId,
+        DateTimeOffset? expirationFrom, DateTimeOffset? expirationTo, bool activeOnly, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<FuturesContract?> FindFuturesContractBySymbolAsync(string symbol, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<FuturesContract?> FindFuturesContractByProviderInstrumentAsync(string provider,
+        long providerInstrumentId, DateTimeOffset at, bool tracking, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    void AddFuturesContract(FuturesContract contract) => throw new NotSupportedException();
+    void AddFuturesContractProviderIdentity(FuturesContractProviderIdentity identity) =>
+        throw new NotSupportedException();
+    void AddFuturesContractRoll(FuturesContractRoll roll) => throw new NotSupportedException();
+    Task<IReadOnlyList<FuturesContractRoll>> ListFuturesContractRollsAsync(Guid futuresProductId,
+        FuturesRollRule? rule, DateTimeOffset? effectiveFrom, DateTimeOffset? effectiveTo,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddMarketDataIngestionRun(MarketDataIngestionRun run) => throw new NotSupportedException();
+    Task<MarketDataIngestionRun?> FindMarketDataIngestionRunAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IReadOnlyList<MarketDataIngestionRun>> ListMarketDataIngestionRunsAsync(int take,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddMarketBar(MarketBar bar) => throw new NotSupportedException();
+    Task<bool> TryAddMarketBarAsync(MarketBar bar, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    void AddMarketBarRevision(MarketBarRevision revision) => throw new NotSupportedException();
+    Task<MarketBar?> FindMarketBarAsync(Guid futuresContractId, MarketTimeframe timeframe,
+        DateTimeOffset openTimeUtc, bool tracking, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<IReadOnlyList<MarketBar>> ListMarketBarsAsync(Guid? futuresProductId, Guid? futuresContractId,
+        MarketTimeframe timeframe, DateTimeOffset fromInclusive, DateTimeOffset toExclusive, int take,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<int> CountMarketBarRevisionsAsync(Guid marketBarId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<DateTimeOffset?> GetLatestMarketBarTimeAsync(string rootSymbol,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<int> CountMarketBarsByQualityAsync(MarketDataQualityStatus quality,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddMarketDataGap(MarketDataGap gap) => throw new NotSupportedException();
+    Task<bool> MarketDataGapExistsAsync(Guid futuresContractId, MarketTimeframe timeframe,
+        DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<MarketDataGap?> FindMarketDataGapAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IReadOnlyList<MarketDataGap>> ListMarketDataGapsAsync(MarketDataGapStatus? status, int take,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IReadOnlyList<MarketCalendarOverride>> ListMarketCalendarOverridesAsync(string product,
+        DateOnly fromInclusive, DateOnly toInclusive, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddMarketDataJob(MarketDataJob job) => throw new NotSupportedException();
+    Task<MarketDataJob?> FindMarketDataJobAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<MarketDataJob?> ClaimNextMarketDataJobAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IReadOnlyList<MarketDataJob>> ListMarketDataJobsAsync(int take,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddIctAnalysisRun(IctAnalysisRun run) => throw new NotSupportedException();
+    Task<IctAnalysisRun?> FindIctAnalysisRunAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctAnalysisRun?> FindCompletedIctAnalysisRunByHashAsync(string rootSymbol,
+        string analysisInputHash, Guid requestedByUserId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<IctAnalysisRun?> ClaimNextIctAnalysisRunAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken) => throw new NotSupportedException();
+    void AddIctFeature(IctFeature feature) => throw new NotSupportedException();
+    void AddIctFeatureBarReference(IctFeatureBarReference reference) => throw new NotSupportedException();
+    void AddIctFeatureSourceReference(IctFeatureSourceReference reference) => throw new NotSupportedException();
+    void AddLiquidityPool(LiquidityPool pool) => throw new NotSupportedException();
+    void AddIctSessionRange(IctSessionRange range) => throw new NotSupportedException();
+    void AddIctScenario(IctScenario scenario) => throw new NotSupportedException();
+    void AddIctScenarioFactor(IctScenarioFactor factor) => throw new NotSupportedException();
+    void AddIctScenarioObjective(IctScenarioObjective objective) => throw new NotSupportedException();
+    void AddIctScenarioFeatureReference(IctScenarioFeatureReference reference) => throw new NotSupportedException();
+    void AddIctScenarioOutcome(IctScenarioOutcome outcome) => throw new NotSupportedException();
+    void AddIctAnalysisWarning(IctAnalysisWarning warning) => throw new NotSupportedException();
+    Task<(IReadOnlyList<IctFeature> Items, int TotalCount)> ListIctFeaturesAsync(Guid analysisId,
+        IctFeatureType? featureType, IctDirection? direction, MarketTimeframe? timeframe,
+        DateTimeOffset? from, DateTimeOffset? toInclusive, IctFeatureState? state, int page, int pageSize,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctFeature?> FindIctFeatureAsync(Guid featureId, bool includeDetails,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<(IReadOnlyList<IctScenario> Items, int TotalCount)> ListIctScenariosAsync(Guid analysisId,
+        DateTimeOffset? from, DateTimeOffset? toInclusive, IctDirection? direction, IctScenarioState? state,
+        int? minimumScore, string? modelCode, string? sessionCode, DayOfWeek? weekday,
+        bool? htfAligned, bool? smtPresent, bool? fvgPresent, int page, int pageSize,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<IReadOnlyList<IctScenarioOutcome>> ListIctScenarioOutcomesAsync(Guid analysisId,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctAnalysisRun?> FindLatestIctAnalysisAtAsync(string rootSymbol, DateTimeOffset timestamp,
+        Guid requestedByUserId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<int> MarkOverlappingIctAnalysisRunsStaleAsync(DateTimeOffset barOpenTimeUtc,
+        DateTimeOffset now, string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);

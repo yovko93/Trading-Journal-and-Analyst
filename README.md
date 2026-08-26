@@ -1,6 +1,6 @@
 # TradingCoach
 
-TradingCoach is a .NET 10 modular monolith for an authenticated futures trading journal. It imports Tradovate and Topstep CSV files into immutable broker facts, deterministically projects fills into logical trades, creates reproducible weekly realized-performance snapshots, and can durably schedule evidence-linked weekly AI interpretations and notifications.
+TradingCoach is a .NET 10 modular monolith for an authenticated futures trading journal. It imports Tradovate and Topstep CSV files into immutable broker facts, deterministically projects fills into logical trades, creates reproducible weekly realized-performance snapshots, can durably schedule evidence-linked weekly AI interpretations and notifications, and includes provider-neutral CME index-futures data plus a deterministic, evidence-linked ICT research engine.
 
 ## Current milestone
 
@@ -28,8 +28,16 @@ Implemented:
 - authoritative in-app notifications, a development-safe logging email provider, delivery tracking, and bounded email retries
 - configurable approved AI pricing, monthly budget and daily automatic-call guardrails, plus user-scoped AI telemetry
 - Blazor automation settings/history, notification center/bell, and AI usage dashboard
+- canonical NQ, ES, and YM products plus dated CME futures contracts and versioned provider identities
+- an isolated Databento Historical HTTP adapter for definitions and OHLCV bars, disabled by default and configured only through environment/configuration
+- idempotent PostgreSQL OHLCV persistence, revisions, ingestion audit, gap tracking/repair jobs, roll mappings, and bounded background processing
+- deterministic 1m-to-5m/15m/1h/4h aggregation, explicit UTC/New York alignment, CME-style trading-day/session/calendar handling, and replay events
+- authenticated market-data APIs, an SVG candlestick explorer, operational diagnostics/settings, and a deterministic synthetic local fixture
+- a versioned `ict-v1` NQ/ES/YM engine for strict swings, reference liquidity, sweeps, displacement, FVG/IFVG, BOS/MSS, CISD, order blocks, breakers, dealing ranges, premium/discount, OTE, and relative SMT
+- durable ICT analysis leases, input hashes, source-bar evidence, lifecycle timestamps, warnings, scenario factors/objectives/outcomes, staleness after bar revisions, replay parity, and owner-scoped APIs
+- interactive ICT overlays, scenario cards, timestamp context, and a browsable model library in the Blazor application
 
-Market analysis/signals, market data, broker APIs, screenshots, tool calling, push/SMS/chat notifications, and automatic execution remain intentionally out of scope.
+Live market-data ingestion, broker APIs, screenshots, tool calling, push/SMS/chat notifications, and automatic execution remain intentionally out of scope. ICT output is deterministic historical research context, not financial advice or an execution signal.
 
 ## Architecture
 
@@ -48,7 +56,7 @@ Web/API/Worker -> Infrastructure -> Application -> Domain
 - `TradingCoach.Web`: separate interactive Blazor server app that calls the API
 - `TradingCoach.Worker`: cancellation-aware scheduler plus durable scheduled-job and weekly AI queue processors
 
-See [docs/architecture.md](docs/architecture.md), [docs/weekly-automation.md](docs/weekly-automation.md), [docs/notifications.md](docs/notifications.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
+See [docs/architecture.md](docs/architecture.md), [docs/market-data.md](docs/market-data.md), [docs/ict-engine.md](docs/ict-engine.md), [docs/ict-scenarios.md](docs/ict-scenarios.md), [docs/databento.md](docs/databento.md), [docs/market-data-licensing.md](docs/market-data-licensing.md), [docs/weekly-automation.md](docs/weekly-automation.md), [docs/notifications.md](docs/notifications.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
 
 ## Prerequisites
 
@@ -80,6 +88,8 @@ The migrations are:
 4. `AddTradeClassificationAndAudit`
 5. `AddWeeklyAiReviewAgent`
 6. `AddWeeklyAutomationAndNotifications`
+7. `AddMarketDataFoundation`
+8. `AddDeterministicIctEngine`
 
 The second migration adds Identity foreign keys to existing ownership fields. To preserve milestone-one rows, it creates locked placeholder Identity principals for any legacy synthetic owner IDs before adding the constraints. These placeholders have no username, email, or password and cannot log in; existing rows remain intact but inaccessible until a future explicit ownership-reassignment workflow. No database reset is required.
 
@@ -99,6 +109,61 @@ Local URLs:
 - Web: `http://localhost:5081`
 
 The Web API base URL is configured with `Api:BaseUrl` and can be overridden with `Api__BaseUrl`. The upload limit defaults to 20 MB and can be overridden with `Imports__MaximumFileSizeBytes`.
+
+### Local market-data fixture
+
+The provider and fixture are both off by default. For deterministic local chart testing, set `MarketData__SyntheticFixtureEnabled=true` for API and Worker, restart them, sign in, open `/settings/market-data`, and choose **Load synthetic fixture**. The fixture is clearly labeled `SYNTHETIC-NOT-MARKET-TRUTH`, covers NQ/ES/YM, contains a deterministic U6→Z6 volume-roll boundary, intentionally leaves one NQ minute open as a gap, and includes nine named ICT research patterns. Re-running it is safe. The patterns are synthetic examples, never claimed as historical market behavior.
+
+To use Databento Historical instead, set `MarketData__Databento__Enabled=true` and supply `DATABENTO_API_KEY` through your environment or secret store. Never commit the key. Configuration, API examples, provider behavior, and the opt-in smoke-test gate are documented in [docs/databento.md](docs/databento.md).
+
+Authenticated market-data commands are queued for the Worker:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$api/api/market-data/catalog/sync" -Headers $headers
+$request = @{
+    symbol = "NQ"; from = "2026-08-17T00:00:00Z"; to = "2026-08-20T00:00:00Z"
+    timeframe = "OneMinute"; contractSelection = "VolumeFrontMonth"
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$api/api/market-data/backfills" `
+    -Headers $headers -ContentType "application/json" -Body $request
+```
+
+NQ, ES, and YM are the enabled products. The model supports 1s, 1m, 5m, 15m, 1h, 4h, 1d, and 1w; 1m is the canonical intraday store and 5m/15m/1h/4h are derived. Open `/market-analysis` for contract-aware unadjusted candles and roll markers, or `/settings/market-data` for provider/catalog/coverage/ingestion/gap diagnostics and operational actions.
+
+### Run deterministic ICT analysis
+
+Keep API, Web, and Worker running. Load market data, open `/market-analysis`, choose NQ, ES, or YM and a trading date, then select **Run ICT analysis**. The API queues a durable owner-scoped run and the Worker computes the result. The page polls status, loads feature overlays and scenarios, and reports stale output when a canonical source bar is revised. `/ict-models` explains each named static model.
+
+PowerShell with the authenticated `$headers` from the authentication example:
+
+```powershell
+$body = @{
+    symbol = "NQ"
+    from = "2026-08-20T09:55:00Z"
+    to = "2026-08-20T12:00:00Z"
+    baseTimeframe = "OneMinute"
+    configurationVersion = "ict-v1"
+    forceRecalculate = $false
+} | ConvertTo-Json
+$run = Invoke-RestMethod -Method Post -Uri "$api/api/ict/analyses" `
+    -Headers $headers -ContentType "application/json" -Body $body
+Invoke-RestMethod -Uri "$api/api/ict/analyses/$($run.id)" -Headers $headers
+```
+
+ICT APIs:
+
+```text
+POST /api/ict/analyses
+GET  /api/ict/analyses/{analysisId}
+GET  /api/ict/analyses/{analysisId}/features
+GET  /api/ict/features/{featureId}
+GET  /api/ict/analyses/{analysisId}/scenarios
+GET  /api/ict/analyses/{analysisId}/performance
+GET  /api/ict/context?symbol=NQ&timestamp={utcTimestamp}
+GET  /api/ict/models
+```
+
+`ict-v1` is the only supported configuration version. Its exact formulas, lifecycle behavior, replay/no-look-ahead guarantees, gap/roll treatment, configuration defaults, and limitations are in [docs/ict-engine.md](docs/ict-engine.md). Scenario scoring and named model rules are in [docs/ict-scenarios.md](docs/ict-scenarios.md).
 
 In Development, API and Web data-protection keys are written under the ignored `.tools` directory so local bearer/refresh-token encryption does not depend on a machine profile directory. Production deployments should configure durable, access-controlled key storage.
 

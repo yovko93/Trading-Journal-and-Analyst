@@ -8,6 +8,8 @@ using TradingCoach.Contracts.Automation;
 using TradingCoach.Contracts.Enums;
 using TradingCoach.Contracts.Importing;
 using TradingCoach.Contracts.Notifications;
+using TradingCoach.Contracts.MarketData;
+using TradingCoach.Contracts.Ict;
 using TradingCoach.Contracts.Trades;
 using TradingCoach.Contracts.TradingAccounts;
 using TradingCoach.Contracts.WeeklyReviews;
@@ -403,6 +405,85 @@ public sealed class TradingCoachApiClient(
         CancellationToken cancellationToken = default) =>
         PostAuthorizedAsync<object, MarkAllNotificationsReadResponse>(
             "/api/notifications/read-all", new { }, cancellationToken);
+
+    public Task<IReadOnlyList<FuturesProductResponse>> GetMarketDataProductsAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<FuturesProductResponse>>("/api/market-data/products", cancellationToken);
+
+    public Task<IReadOnlyList<FuturesContractResponse>> GetMarketDataContractsAsync(string rootSymbol,
+        bool activeOnly = false, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<FuturesContractResponse>>(
+            $"/api/market-data/products/{Uri.EscapeDataString(rootSymbol)}/contracts?activeOnly={activeOnly.ToString().ToLowerInvariant()}", cancellationToken);
+
+    public Task<CurrentContractResponse> GetCurrentMarketDataContractAsync(string rootSymbol,
+        FuturesRollRule rollRule = FuturesRollRule.Volume, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<CurrentContractResponse>(
+            $"/api/market-data/products/{Uri.EscapeDataString(rootSymbol)}/current-contract?rollRule={rollRule}", cancellationToken);
+
+    public Task<IReadOnlyList<MarketBarResponse>> GetMarketBarsAsync(string symbol,
+        DateTimeOffset from, DateTimeOffset to, MarketTimeframe timeframe,
+        FuturesRollRule rollRule = FuturesRollRule.Volume, int limit = 1000,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<MarketBarResponse>>(
+            $"/api/market-data/bars?symbol={Uri.EscapeDataString(symbol)}&from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}&timeframe={timeframe}&rollRule={rollRule}&limit={limit}", cancellationToken);
+
+    public Task<MarketDataDiagnosticsResponse> GetMarketDataDiagnosticsAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<MarketDataDiagnosticsResponse>("/api/market-data/diagnostics", cancellationToken);
+
+    public Task<IReadOnlyList<MarketDataIngestionResponse>> GetMarketDataIngestionsAsync(
+        int limit = 25, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<MarketDataIngestionResponse>>(
+            $"/api/market-data/ingestions?limit={limit}", cancellationToken);
+
+    public Task<IReadOnlyList<MarketDataGapResponse>> GetMarketDataGapsAsync(
+        int limit = 100, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<MarketDataGapResponse>>(
+            $"/api/market-data/gaps?limit={limit}", cancellationToken);
+
+    public Task<MarketDataJobResponse> RequestMarketDataBackfillAsync(RequestMarketDataBackfill request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<RequestMarketDataBackfill, MarketDataJobResponse>(
+            "/api/market-data/backfills", request, cancellationToken);
+
+    public Task<MarketDataJobResponse> SynchronizeMarketDataCatalogAsync(
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, MarketDataJobResponse>("/api/market-data/catalog/sync", new { }, cancellationToken);
+
+    public Task<MarketDataJobResponse> RepairMarketDataGapAsync(Guid gapId,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, MarketDataJobResponse>($"/api/market-data/gaps/{gapId:D}/repair", new { }, cancellationToken);
+
+    public Task<MarketDataJobResponse> LoadSyntheticMarketDataFixtureAsync(
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, MarketDataJobResponse>("/api/market-data/synthetic-fixture", new { }, cancellationToken);
+
+    public Task<IctAnalysisRunResponse> RunIctAnalysisAsync(RequestIctAnalysis request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<RequestIctAnalysis, IctAnalysisRunResponse>("/api/ict/analyses", request, cancellationToken);
+
+    public Task<IctAnalysisRunResponse> GetIctAnalysisAsync(Guid analysisId,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctAnalysisRunResponse>($"/api/ict/analyses/{analysisId:D}", cancellationToken);
+
+    public Task<IctPagedResponse<IctFeatureResponse>> GetIctFeaturesAsync(Guid analysisId,
+        int page = 1, int pageSize = 200, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctPagedResponse<IctFeatureResponse>>(
+            $"/api/ict/analyses/{analysisId:D}/features?page={page}&pageSize={pageSize}", cancellationToken);
+
+    public Task<IctPagedResponse<IctScenarioResponse>> GetIctScenariosAsync(Guid analysisId,
+        int page = 1, int pageSize = 100, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctPagedResponse<IctScenarioResponse>>(
+            $"/api/ict/analyses/{analysisId:D}/scenarios?page={page}&pageSize={pageSize}", cancellationToken);
+
+    public Task<IctMarketContextResponse> GetIctContextAsync(string symbol, DateTimeOffset timestamp,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctMarketContextResponse>(
+            $"/api/ict/context?symbol={Uri.EscapeDataString(symbol)}&timestamp={Uri.EscapeDataString(timestamp.ToString("O"))}", cancellationToken);
+
+    public Task<IReadOnlyList<IctModelDefinitionResponse>> GetIctModelsAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<IctModelDefinitionResponse>>("/api/ict/models", cancellationToken);
 
     private HttpClient Client => httpClientFactory.CreateClient("TradingCoach.Api");
 

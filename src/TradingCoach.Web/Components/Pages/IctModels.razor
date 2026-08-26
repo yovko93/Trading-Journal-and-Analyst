@@ -1,0 +1,31 @@
+@page "/ict-models"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>ICT Models | TradingCoach</PageTitle>
+
+<div class="page-heading"><div><h1>ICT Models Library</h1><p class="muted">Versioned educational definitions used by the deterministic scenario matcher.</p></div></div>
+<div class="alert warning"><strong>TradingCoach ICT rule set v1.</strong> These are explicit software interpretations for historical research, not canonical ICT doctrine, probabilities, or trade recommendations.</div>
+@if (Error is not null) { <div class="alert error">@Error</div> }
+<section class="ict-model-grid">
+    @foreach (var model in Models)
+    {
+        <article class="panel ict-model-card">
+            <div class="panel-title-row"><span class="model-code">@model.Code</span><span class="eyebrow">@model.Version</span></div>
+            <h2>@model.Name</h2><p>@model.Description</p>
+            <div class="model-flow">@foreach (var step in model.DiagramMetadata.Split('>')) { <span>@step.Replace('-', ' ')</span> }</div>
+            <h3>Required conditions</h3><ul>@foreach (var rule in model.RequiredRuleCodes) { <li>@rule.Replace('_', ' ')</li> }</ul>
+            <h3>Optional confirmations</h3><div class="factor-list">@foreach (var rule in model.OptionalRuleCodes) { <span>@rule.Replace('_', ' ')</span> }</div>
+            <h3>Invalidation concept</h3><p class="muted">@model.InvalidationDescription</p>
+        </article>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<IctModelDefinitionResponse> Models = []; private string? Error;
+    protected override async Task OnInitializedAsync()
+    {
+        try { Models = await ApiClient.GetIctModelsAsync(); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; }
+    }
+}

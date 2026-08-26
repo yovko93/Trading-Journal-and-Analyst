@@ -61,6 +61,28 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
     public DbSet<ScheduledJob> ScheduledJobs => Set<ScheduledJob>();
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
+    public DbSet<FuturesProduct> FuturesProducts => Set<FuturesProduct>();
+    public DbSet<FuturesContract> FuturesContracts => Set<FuturesContract>();
+    public DbSet<FuturesContractProviderIdentity> FuturesContractProviderIdentities => Set<FuturesContractProviderIdentity>();
+    public DbSet<FuturesContractRoll> FuturesContractRolls => Set<FuturesContractRoll>();
+    public DbSet<MarketBar> MarketBars => Set<MarketBar>();
+    public DbSet<MarketBarRevision> MarketBarRevisions => Set<MarketBarRevision>();
+    public DbSet<MarketDataIngestionRun> MarketDataIngestionRuns => Set<MarketDataIngestionRun>();
+    public DbSet<MarketDataGap> MarketDataGaps => Set<MarketDataGap>();
+    public DbSet<MarketCalendarOverride> MarketCalendarOverrides => Set<MarketCalendarOverride>();
+    public DbSet<MarketDataJob> MarketDataJobs => Set<MarketDataJob>();
+    public DbSet<IctAnalysisRun> IctAnalysisRuns => Set<IctAnalysisRun>();
+    public DbSet<IctFeature> IctFeatures => Set<IctFeature>();
+    public DbSet<IctFeatureBarReference> IctFeatureBarReferences => Set<IctFeatureBarReference>();
+    public DbSet<IctFeatureSourceReference> IctFeatureSourceReferences => Set<IctFeatureSourceReference>();
+    public DbSet<LiquidityPool> IctLiquidityPools => Set<LiquidityPool>();
+    public DbSet<IctSessionRange> IctSessionRanges => Set<IctSessionRange>();
+    public DbSet<IctScenario> IctScenarios => Set<IctScenario>();
+    public DbSet<IctScenarioFactor> IctScenarioFactors => Set<IctScenarioFactor>();
+    public DbSet<IctScenarioObjective> IctScenarioObjectives => Set<IctScenarioObjective>();
+    public DbSet<IctScenarioFeatureReference> IctScenarioFeatureReferences => Set<IctScenarioFeatureReference>();
+    public DbSet<IctScenarioOutcome> IctScenarioOutcomes => Set<IctScenarioOutcome>();
+    public DbSet<IctAnalysisWarning> IctAnalysisWarnings => Set<IctAnalysisWarning>();
 
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
 
@@ -812,6 +834,288 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             value.UserId == userId && value.Type == type && value.RelatedAutomationRunId == automationRunId,
             cancellationToken);
 
+    public async Task<IReadOnlyList<FuturesProduct>> ListFuturesProductsAsync(CancellationToken cancellationToken) =>
+        await FuturesProducts.AsNoTracking().OrderBy(value => value.RootSymbol).ToListAsync(cancellationToken);
+
+    public Task<FuturesProduct?> FindFuturesProductAsync(string rootSymbol, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<FuturesProduct> query = FuturesProducts;
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.RootSymbol == rootSymbol, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<FuturesContract>> ListFuturesContractsAsync(Guid futuresProductId,
+        DateTimeOffset? expirationFrom, DateTimeOffset? expirationTo, bool activeOnly, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<FuturesContract> query = FuturesContracts.Include(value => value.FuturesProduct)
+            .Include(value => value.ProviderIdentities).Where(value => value.FuturesProductId == futuresProductId);
+        if (expirationFrom is not null) query = query.Where(value => value.ExpirationAt >= expirationFrom);
+        if (expirationTo is not null) query = query.Where(value => value.FirstTradeAt == null || value.FirstTradeAt <= expirationTo);
+        if (activeOnly) query = query.Where(value => value.IsActive);
+        if (!tracking) query = query.AsNoTracking();
+        return await query.OrderBy(value => value.ExpirationAt).ThenBy(value => value.Symbol).ToListAsync(cancellationToken);
+    }
+
+    public Task<FuturesContract?> FindFuturesContractBySymbolAsync(string symbol, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<FuturesContract> query = FuturesContracts.Include(value => value.FuturesProduct)
+            .Include(value => value.ProviderIdentities);
+        if (!tracking) query = query.AsNoTracking();
+        var normalized = symbol.ToUpperInvariant();
+        return query.SingleOrDefaultAsync(value => value.Symbol == normalized, cancellationToken);
+    }
+
+    public Task<FuturesContract?> FindFuturesContractByProviderInstrumentAsync(string provider,
+        long providerInstrumentId, DateTimeOffset at, bool tracking, CancellationToken cancellationToken)
+    {
+        IQueryable<FuturesContract> query = FuturesContracts.Include(value => value.FuturesProduct)
+            .Include(value => value.ProviderIdentities);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.ProviderIdentities.Any(identity =>
+            identity.Provider == provider && identity.ProviderInstrumentId == providerInstrumentId
+            && identity.EffectiveFrom <= at && (identity.EffectiveTo == null || identity.EffectiveTo > at)), cancellationToken);
+    }
+
+    public void AddFuturesContract(FuturesContract contract) => FuturesContracts.Add(contract);
+    public void AddFuturesContractProviderIdentity(FuturesContractProviderIdentity identity) =>
+        FuturesContractProviderIdentities.Add(identity);
+    public void AddFuturesContractRoll(FuturesContractRoll roll) => FuturesContractRolls.Add(roll);
+
+    public async Task<IReadOnlyList<FuturesContractRoll>> ListFuturesContractRollsAsync(Guid futuresProductId,
+        FuturesRollRule? rule, DateTimeOffset? effectiveFrom, DateTimeOffset? effectiveTo, CancellationToken cancellationToken)
+    {
+        var query = FuturesContractRolls.AsNoTracking().Include(value => value.FromContract)
+            .Include(value => value.ToContract).Where(value => value.FuturesProductId == futuresProductId);
+        if (rule is not null) query = query.Where(value => value.RollRule == rule);
+        if (effectiveFrom is not null) query = query.Where(value => value.EffectiveAt >= effectiveFrom);
+        if (effectiveTo is not null) query = query.Where(value => value.EffectiveAt <= effectiveTo);
+        return await query.OrderBy(value => value.EffectiveAt).ToListAsync(cancellationToken);
+    }
+
+    public void AddMarketDataIngestionRun(MarketDataIngestionRun run) => MarketDataIngestionRuns.Add(run);
+    public Task<MarketDataIngestionRun?> FindMarketDataIngestionRunAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<MarketDataIngestionRun> query = MarketDataIngestionRuns;
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+    }
+    public async Task<IReadOnlyList<MarketDataIngestionRun>> ListMarketDataIngestionRunsAsync(int take,
+        CancellationToken cancellationToken) => await MarketDataIngestionRuns.AsNoTracking()
+        .OrderByDescending(value => value.CreatedAt).Take(take).ToListAsync(cancellationToken);
+
+    public void AddMarketBar(MarketBar bar) => MarketBars.Add(bar);
+    public async Task<bool> TryAddMarketBarAsync(MarketBar bar, CancellationToken cancellationToken)
+    {
+        MarketBars.Add(bar);
+        try { await SaveChangesAsync(cancellationToken); return true; }
+        catch (DbUpdateException)
+        {
+            Entry(bar).State = EntityState.Detached;
+            var duplicateExists = await MarketBars.AsNoTracking().AnyAsync(value =>
+                value.FuturesContractId == bar.FuturesContractId
+                && value.Timeframe == bar.Timeframe
+                && value.OpenTimeUtc == bar.OpenTimeUtc, cancellationToken);
+            if (duplicateExists) return false;
+            throw;
+        }
+    }
+    public void AddMarketBarRevision(MarketBarRevision revision) => MarketBarRevisions.Add(revision);
+    public Task<MarketBar?> FindMarketBarAsync(Guid futuresContractId, MarketTimeframe timeframe,
+        DateTimeOffset openTimeUtc, bool tracking, CancellationToken cancellationToken)
+    {
+        IQueryable<MarketBar> query = MarketBars;
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.FuturesContractId == futuresContractId
+            && value.Timeframe == timeframe && value.OpenTimeUtc == openTimeUtc, cancellationToken);
+    }
+    public async Task<IReadOnlyList<MarketBar>> ListMarketBarsAsync(Guid? futuresProductId,
+        Guid? futuresContractId, MarketTimeframe timeframe, DateTimeOffset fromInclusive, DateTimeOffset toExclusive,
+        int take, CancellationToken cancellationToken)
+    {
+        var query = MarketBars.AsNoTracking().Include(value => value.FuturesProduct)
+            .Include(value => value.FuturesContract).Where(value => value.Timeframe == timeframe
+                && value.OpenTimeUtc >= fromInclusive && value.OpenTimeUtc < toExclusive);
+        if (futuresProductId is not null) query = query.Where(value => value.FuturesProductId == futuresProductId);
+        if (futuresContractId is not null) query = query.Where(value => value.FuturesContractId == futuresContractId);
+        return await query.OrderBy(value => value.OpenTimeUtc).ThenBy(value => value.FuturesContractId)
+            .Take(take).ToListAsync(cancellationToken);
+    }
+    public Task<int> CountMarketBarRevisionsAsync(Guid marketBarId, CancellationToken cancellationToken) =>
+        MarketBarRevisions.CountAsync(value => value.MarketBarId == marketBarId, cancellationToken);
+    public Task<DateTimeOffset?> GetLatestMarketBarTimeAsync(string rootSymbol, CancellationToken cancellationToken) =>
+        MarketBars.Where(value => value.FuturesProduct!.RootSymbol == rootSymbol)
+            .MaxAsync(value => (DateTimeOffset?)value.OpenTimeUtc, cancellationToken);
+    public Task<int> CountMarketBarsByQualityAsync(MarketDataQualityStatus quality,
+        CancellationToken cancellationToken) => MarketBars.CountAsync(value => value.QualityStatus == quality, cancellationToken);
+
+    public void AddMarketDataGap(MarketDataGap gap) => MarketDataGaps.Add(gap);
+    public Task<bool> MarketDataGapExistsAsync(Guid futuresContractId, MarketTimeframe timeframe,
+        DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken) =>
+        MarketDataGaps.AnyAsync(value => value.FuturesContractId == futuresContractId
+            && value.Timeframe == timeframe && value.FromUtc == fromInclusive && value.ToUtc == toExclusive, cancellationToken);
+    public Task<MarketDataGap?> FindMarketDataGapAsync(Guid id, bool tracking, CancellationToken cancellationToken)
+    {
+        IQueryable<MarketDataGap> query = MarketDataGaps.Include(value => value.FuturesContract)
+            .ThenInclude(value => value!.FuturesProduct);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+    }
+    public async Task<IReadOnlyList<MarketDataGap>> ListMarketDataGapsAsync(MarketDataGapStatus? status,
+        int take, CancellationToken cancellationToken)
+    {
+        IQueryable<MarketDataGap> query = MarketDataGaps.AsNoTracking().Include(value => value.FuturesContract)
+            .ThenInclude(value => value!.FuturesProduct);
+        if (status is not null) query = query.Where(value => value.Status == status);
+        return await query.OrderByDescending(value => value.DetectedAt).Take(take).ToListAsync(cancellationToken);
+    }
+    public async Task<IReadOnlyList<MarketCalendarOverride>> ListMarketCalendarOverridesAsync(string product,
+        DateOnly fromInclusive, DateOnly toInclusive, CancellationToken cancellationToken) => await MarketCalendarOverrides.AsNoTracking()
+        .Where(value => value.Product == product && value.Date >= fromInclusive && value.Date <= toInclusive)
+        .OrderBy(value => value.Date).ToListAsync(cancellationToken);
+
+    public void AddMarketDataJob(MarketDataJob job) => MarketDataJobs.Add(job);
+    public Task<MarketDataJob?> FindMarketDataJobAsync(Guid id, bool tracking, CancellationToken cancellationToken)
+    {
+        IQueryable<MarketDataJob> query = MarketDataJobs;
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+    }
+    public async Task<MarketDataJob?> ClaimNextMarketDataJobAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var pending = MarketDataJobStatus.Pending.ToString(); var running = MarketDataJobStatus.Running.ToString();
+        var candidate = await MarketDataJobs.FromSqlInterpolated($@"SELECT * FROM market_data_jobs
+            WHERE attempt_count < max_attempts AND scheduled_for <= {now}
+              AND ((status = {pending} AND (next_attempt_at IS NULL OR next_attempt_at <= {now}))
+                OR (status = {running} AND lease_expires_at <= {now}))
+            ORDER BY COALESCE(next_attempt_at, scheduled_for), created_at
+            FOR UPDATE SKIP LOCKED LIMIT 1").SingleOrDefaultAsync(cancellationToken);
+        if (candidate is null || !candidate.TryClaim(leaseOwner, now, leaseDuration))
+        { await transaction.CommitAsync(cancellationToken); return null; }
+        await SaveChangesAsync(cancellationToken); await transaction.CommitAsync(cancellationToken); return candidate;
+    }
+    public async Task<IReadOnlyList<MarketDataJob>> ListMarketDataJobsAsync(int take,
+        CancellationToken cancellationToken) => await MarketDataJobs.AsNoTracking()
+        .OrderByDescending(value => value.CreatedAt).Take(take).ToListAsync(cancellationToken);
+
+    public void AddIctAnalysisRun(IctAnalysisRun run) => IctAnalysisRuns.Add(run);
+    public Task<IctAnalysisRun?> FindIctAnalysisRunAsync(Guid id, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<IctAnalysisRun> query = IctAnalysisRuns.Include(value => value.Warnings);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+    }
+    public Task<IctAnalysisRun?> FindCompletedIctAnalysisRunByHashAsync(string rootSymbol,
+        string analysisInputHash, Guid requestedByUserId, CancellationToken cancellationToken) => IctAnalysisRuns.AsNoTracking()
+        .Include(value => value.Warnings)
+        .Where(value => value.RootSymbol == rootSymbol && value.AnalysisInputHash == analysisInputHash
+            && value.RequestedByUserId == requestedByUserId && !value.IsStale
+            && (value.Status == IctAnalysisRunStatus.Completed
+                || value.Status == IctAnalysisRunStatus.CompletedWithWarnings))
+        .OrderByDescending(value => value.CompletedAt).FirstOrDefaultAsync(cancellationToken);
+    public async Task<IctAnalysisRun?> ClaimNextIctAnalysisRunAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var pending = IctAnalysisRunStatus.Pending.ToString(); var running = IctAnalysisRunStatus.Running.ToString();
+        var candidate = await IctAnalysisRuns.FromSqlInterpolated($@"SELECT * FROM ict_analysis_runs
+            WHERE attempt_count < max_attempts
+              AND ((status = {pending} AND (next_attempt_at IS NULL OR next_attempt_at <= {now}))
+                OR (status = {running} AND lease_expires_at <= {now}))
+            ORDER BY COALESCE(next_attempt_at, created_at), created_at
+            FOR UPDATE SKIP LOCKED LIMIT 1").SingleOrDefaultAsync(cancellationToken);
+        if (candidate is null || !candidate.TryClaim(leaseOwner, now, leaseDuration))
+        { await transaction.CommitAsync(cancellationToken); return null; }
+        await SaveChangesAsync(cancellationToken); await transaction.CommitAsync(cancellationToken); return candidate;
+    }
+    public void AddIctFeature(IctFeature feature) => IctFeatures.Add(feature);
+    public void AddIctFeatureBarReference(IctFeatureBarReference reference) => IctFeatureBarReferences.Add(reference);
+    public void AddIctFeatureSourceReference(IctFeatureSourceReference reference) => IctFeatureSourceReferences.Add(reference);
+    public void AddLiquidityPool(LiquidityPool pool) => IctLiquidityPools.Add(pool);
+    public void AddIctSessionRange(IctSessionRange range) => IctSessionRanges.Add(range);
+    public void AddIctScenario(IctScenario scenario) => IctScenarios.Add(scenario);
+    public void AddIctScenarioFactor(IctScenarioFactor factor) => IctScenarioFactors.Add(factor);
+    public void AddIctScenarioObjective(IctScenarioObjective objective) => IctScenarioObjectives.Add(objective);
+    public void AddIctScenarioFeatureReference(IctScenarioFeatureReference reference) => IctScenarioFeatureReferences.Add(reference);
+    public void AddIctScenarioOutcome(IctScenarioOutcome outcome) => IctScenarioOutcomes.Add(outcome);
+    public void AddIctAnalysisWarning(IctAnalysisWarning warning) => IctAnalysisWarnings.Add(warning);
+    public async Task<(IReadOnlyList<IctFeature> Items, int TotalCount)> ListIctFeaturesAsync(Guid analysisId,
+        IctFeatureType? featureType, IctDirection? direction, MarketTimeframe? timeframe,
+        DateTimeOffset? from, DateTimeOffset? toInclusive, IctFeatureState? state, int page, int pageSize,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<IctFeature> query = IctFeatures.AsNoTracking().Where(value => value.IctAnalysisRunId == analysisId);
+        if (featureType is not null) query = query.Where(value => value.FeatureType == featureType);
+        if (direction is not null) query = query.Where(value => value.Direction == direction);
+        if (timeframe is not null) query = query.Where(value => value.Timeframe == timeframe);
+        if (from is not null) query = query.Where(value => value.DetectedAtUtc >= from);
+        if (toInclusive is not null) query = query.Where(value => value.DetectedAtUtc <= toInclusive);
+        if (state is not null) query = query.Where(value => value.State == state);
+        var count = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(value => value.DetectedAtUtc).ThenBy(value => value.FeatureType)
+            .ThenBy(value => value.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, count);
+    }
+    public Task<IctFeature?> FindIctFeatureAsync(Guid featureId, bool includeDetails,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<IctFeature> query = IctFeatures.AsNoTracking();
+        if (includeDetails) query = query.AsSplitQuery().Include(value => value.IctAnalysisRun)
+            .Include(value => value.BarReferences).ThenInclude(value => value.MarketBar)
+            .ThenInclude(value => value!.FuturesContract).Include(value => value.SourceReferences)
+            .ThenInclude(value => value.SourceFeature).Include(value => value.ScenarioReferences);
+        return query.SingleOrDefaultAsync(value => value.Id == featureId, cancellationToken);
+    }
+    public async Task<(IReadOnlyList<IctScenario> Items, int TotalCount)> ListIctScenariosAsync(Guid analysisId,
+        DateTimeOffset? from, DateTimeOffset? toInclusive, IctDirection? direction, IctScenarioState? state,
+        int? minimumScore, string? modelCode, string? sessionCode, DayOfWeek? weekday,
+        bool? htfAligned, bool? smtPresent, bool? fvgPresent, int page, int pageSize,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<IctScenario> query = IctScenarios.AsNoTracking().Where(value => value.IctAnalysisRunId == analysisId);
+        if (from is not null) query = query.Where(value => value.EvaluatedAtUtc >= from);
+        if (toInclusive is not null) query = query.Where(value => value.EvaluatedAtUtc <= toInclusive);
+        if (direction is not null) query = query.Where(value => value.Direction == direction);
+        if (state is not null) query = query.Where(value => value.State == state);
+        if (minimumScore is not null) query = query.Where(value => value.Score >= minimumScore);
+        if (!string.IsNullOrWhiteSpace(modelCode)) query = query.Where(value => value.ModelCode == modelCode);
+        if (!string.IsNullOrWhiteSpace(sessionCode)) query = query.Where(value => value.SessionCode == sessionCode);
+        if (weekday is not null) query = query.Where(value => value.EvaluatedAtUtc.DayOfWeek == weekday);
+        if (htfAligned is not null) query = query.Where(value => value.HtfAligned == htfAligned);
+        if (smtPresent is not null) query = query.Where(value => value.SmtPresent == smtPresent);
+        if (fvgPresent is not null) query = query.Where(value => value.FvgPresent == fvgPresent);
+        var count = await query.CountAsync(cancellationToken);
+        var items = await query.AsSplitQuery().Include(value => value.Factors).Include(value => value.Objectives)
+            .OrderBy(value => value.EvaluatedAtUtc).ThenBy(value => value.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, count);
+    }
+    public async Task<IReadOnlyList<IctScenarioOutcome>> ListIctScenarioOutcomesAsync(Guid analysisId,
+        CancellationToken cancellationToken) => await IctScenarioOutcomes.AsNoTracking()
+        .Where(value => value.IctScenario!.IctAnalysisRunId == analysisId).ToListAsync(cancellationToken);
+    public Task<IctAnalysisRun?> FindLatestIctAnalysisAtAsync(string rootSymbol, DateTimeOffset timestamp,
+        Guid requestedByUserId, CancellationToken cancellationToken) => IctAnalysisRuns.AsNoTracking()
+        .Where(value => value.RootSymbol == rootSymbol && value.FromUtc <= timestamp && value.ToUtc >= timestamp
+            && value.RequestedByUserId == requestedByUserId && !value.IsStale
+            && (value.Status == IctAnalysisRunStatus.Completed
+                || value.Status == IctAnalysisRunStatus.CompletedWithWarnings))
+        .OrderByDescending(value => value.CompletedAt).FirstOrDefaultAsync(cancellationToken);
+    public async Task<int> MarkOverlappingIctAnalysisRunsStaleAsync(DateTimeOffset barOpenTimeUtc,
+        DateTimeOffset now, string reason, CancellationToken cancellationToken)
+    {
+        var runs = await IctAnalysisRuns.Where(value => !value.IsStale && value.FromUtc <= barOpenTimeUtc
+            && value.ToUtc > barOpenTimeUtc && (value.Status == IctAnalysisRunStatus.Completed
+                || value.Status == IctAnalysisRunStatus.CompletedWithWarnings)).ToListAsync(cancellationToken);
+        foreach (var run in runs) run.MarkStale(now, reason);
+        return runs.Count;
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -865,6 +1169,12 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             .OnDelete(DeleteBehavior.Restrict);
         builder.Entity<UserNotification>()
             .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<MarketDataIngestionRun>()
+            .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.RequestedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<MarketDataJob>()
+            .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.RequestedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

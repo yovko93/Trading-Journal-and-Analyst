@@ -111,7 +111,7 @@ Executions remain authoritative. Average entry and exit are weighted response va
 - trade list queries include executions in a split query, filter/page in PostgreSQL, and calculate DTO statistics without N+1 calls
 - row and trade page sizes are bounded to 100
 
-The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, `AddTradeClassificationAndAudit`, and `AddWeeklyAiReviewAgent`.
+The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, `AddTradeClassificationAndAudit`, `AddWeeklyAiReviewAgent`, `AddWeeklyAutomationAndNotifications`, `AddMarketDataFoundation`, and `AddDeterministicIctEngine`.
 
 ## Trade-classification aggregate and integrity boundary
 
@@ -245,7 +245,7 @@ The telemetry query aggregates only the authenticated user's persisted AI analys
 
 Monthly monetary enforcement is fail-open when pricing is missing or incomplete, while the non-monetary automatic daily limit remains active. Manual, deliberate AI requests are outside the automatic-run count.
 
-The future Daily ICT scheduler boundary remains separate: it would require a different domain, licensed market data, and distinct outputs. The weekly scheduler contains no market direction, signal, or order-execution extension points.
+ICT analysis remains a separate bounded context and durable queue. The weekly scheduler contains no market direction, signal, or order-execution extension points.
 
 ## Security and reliability
 
@@ -260,4 +260,54 @@ The future Daily ICT scheduler boundary remains separate: it would require a dif
 
 ## Deferred extension points
 
-Safe projection rebuilding, other CSV parsers, broker APIs, market data, daily market analysis, screenshot analysis, production email adapters, billing, and automatic order execution remain separate future milestones.
+Safe projection rebuilding, other CSV parsers, broker APIs, screenshot analysis, production email adapters, billing, live ICT alerts, and automatic order execution remain separate future milestones.
+
+## Market-data bounded context
+
+Market data is global reference/time-series data; it is not duplicated per user. Authentication protects the API, while all authenticated users read the same canonical products, contracts, roll mappings, bars, calendar overrides, ingestion audit, and gaps. Only the requester identity on an operational job/run is user-linked.
+
+```text
+Databento Historical HTTP (Infrastructure)
+  -> IHistoricalMarketDataProvider (Application port)
+  -> catalog sync / bounded backfill / gap repair
+  -> canonical products + dated contracts + 1m bars (PostgreSQL)
+  -> deterministic aggregation / roll-aware query / replay
+  -> authenticated API
+  -> Blazor candlestick explorer and diagnostics
+```
+
+The provider boundary exposes capabilities explicitly. Provider-specific dataset names, symbology, instrument IDs, retry semantics, Basic authentication, and JSONL parsing remain in Infrastructure. Domain/Application own canonical NQ/ES/YM specifications, dated-contract identity, roll semantics, validation, timeframes, candle alignment, calendars, gaps, auditing, and replay. This keeps another historical provider replaceable without rewriting consumers.
+
+One-minute bars are the canonical intraday persistence layer for the first production path. Five-minute, fifteen-minute, one-hour, and four-hour candles are deterministic derived views; one-second, one-day, and one-week are modeled but require provider/storage policy before broad production use. Bars never aggregate across contract IDs. Continuous queries select actual dated-contract bars using persisted roll mappings and emit a visible roll marker; they do not create an adjusted synthetic price history.
+
+Operational work uses a dedicated `MarketDataJob` queue rather than overloading weekly `ScheduledJob` or AI `AgentRun`. Claims use PostgreSQL `FOR UPDATE SKIP LOCKED`, leases, bounded attempts, explicit next-attempt times, safe error codes, progress, and cancellation-aware processors. Provider calls occur outside long database transactions. Unique constraints make catalog identities, roll boundaries, and `(contract, timeframe, open UTC)` bars concurrency-safe.
+
+See [market-data.md](market-data.md), [databento.md](databento.md), and [market-data-licensing.md](market-data-licensing.md).
+
+## Deterministic ICT bounded context
+
+ICT analysis consumes the market-data context but does not own or rewrite it:
+
+```text
+canonical 1m NQ/ES/YM bars + rolls + gaps + CME calendar
+  -> roll-aware multi-timeframe analysis input
+  -> versioned pure detector pipeline
+  -> evidence-linked features and warnings
+  -> deterministic scenarios and outcomes
+  -> owner-scoped API
+  -> Blazor overlays, context, and model library
+```
+
+Application owns detector ports and implementations, analysis/replay orchestration, input hashing, scoring, and historical outcome evaluation. Domain owns run, feature, pool, session, warning, scenario, and outcome invariants. Infrastructure owns EF mappings, PostgreSQL leases and indexes, configuration binding, and revision-triggered staleness. Contracts/API expose transport models; Web renders persisted results. No detector depends on EF, HTTP, UI, or AI.
+
+`IctAnalysisRun` is a dedicated durable queue, not a reuse of `MarketDataJob`, weekly `ScheduledJob`, or AI `AgentRun`. The API hashes effective data/configuration before enqueueing. The Worker claims with `FOR UPDATE SKIP LOCKED`, a bounded lease, reclaim-after-expiry, and attempt limit. Calculation occurs outside the claim transaction; one persistence transaction commits all feature evidence, pools, sessions, warnings, scenarios, factors, objectives, outcomes, and terminal run state.
+
+The common `IctFeature` table keeps typed concept, instrument/contract/timeframe, direction, detection/confirmation/invalidation, price or zone, state, strength, detector identity, and structured evidence. Join tables retain canonical bar roles, source-feature lineage, and scenario usage. Typed companion tables are limited to concepts whose lifecycle/query shape needs them. This avoids one table per detector while preserving auditability.
+
+No-look-ahead is a timestamp boundary, not a UI convention. Right-confirmed swings do not exist until the final right bar closes; downstream detectors filter by confirmation time. Replay consumes bar-close events per NQ/ES/YM stream, records instrument/timeframe/session state, and refuses final computation if its canonical loader returns an unobserved base bar. Batch and replay share one pipeline and canonical-key parity tests. Gap, incomplete-session, insufficient-history, missing-SMT-comparable, and roll decisions produce persisted warnings.
+
+Market data is global, while analysis runs and all result endpoints are owner-scoped. A completed hash is reused only for the same owner. Canonical source revisions retain the old result but mark overlapping runs stale; the next calculation gets a different market-data and analysis hash.
+
+The future live-data boundary is the existing provider-neutral event stream: a coordinated live NQ/ES/YM source can feed the replay state without changing detector rules. This milestone does not publish alerts or execute trades. The future AI boundary is downstream of persisted features/evidence only. An AI system may explain deterministic output, but it must not manufacture, mutate, or become authoritative for features, scenario scores, or historical outcomes.
+
+See [ict-engine.md](ict-engine.md) for exact `ict-v1` definitions and [ict-scenarios.md](ict-scenarios.md) for model/scoring rules.

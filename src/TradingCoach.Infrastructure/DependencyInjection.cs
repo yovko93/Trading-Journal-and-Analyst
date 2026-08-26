@@ -8,6 +8,7 @@ using TradingCoach.Infrastructure.Time;
 using TradingCoach.Infrastructure.Ai;
 using TradingCoach.Infrastructure.Notifications;
 using TradingCoach.Application.Services;
+using TradingCoach.Infrastructure.MarketData;
 
 namespace TradingCoach.Infrastructure;
 
@@ -39,6 +40,12 @@ public static class DependencyInjection
         services.AddSingleton<IWeeklyReviewAiProvider, OpenAiWeeklyReviewAiProvider>();
         services.AddSingleton(AutomationSettingsFactory.Create(configuration));
         services.AddSingleton<IEmailNotificationProvider, LoggingEmailNotificationProvider>();
+        var marketData = DatabentoMarketDataSettingsFactory.Create(configuration);
+        services.AddSingleton(marketData.Runtime);
+        services.AddSingleton(marketData.Provider);
+        services.AddHttpClient("DatabentoHistorical", client => client.BaseAddress = marketData.Provider.BaseUrl);
+        services.AddSingleton<IHistoricalMarketDataProvider, DatabentoHistoricalMarketDataProvider>();
+        services.AddSingleton(IctEngineSettingsFactory.Create(configuration));
 
         return services;
     }

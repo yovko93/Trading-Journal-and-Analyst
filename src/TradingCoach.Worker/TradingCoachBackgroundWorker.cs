@@ -1,5 +1,6 @@
 using TradingCoach.Application.Models;
 using TradingCoach.Application.Services;
+using TradingCoach.Application.Abstractions;
 
 namespace TradingCoach.Worker;
 
@@ -7,6 +8,8 @@ public sealed partial class TradingCoachBackgroundWorker(
     IServiceScopeFactory scopeFactory,
     WeeklyReviewAiRuntimeSettings aiSettings,
     AutomationRuntimeSettings automationSettings,
+    MarketDataRuntimeSettings marketDataSettings,
+    IctEngineConfiguration ictSettings,
     ILogger<TradingCoachBackgroundWorker> logger) : BackgroundService
 {
     private readonly string _workerId = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
@@ -17,7 +20,8 @@ public sealed partial class TradingCoachBackgroundWorker(
         try
         {
             await Task.WhenAll(SchedulerLoopAsync(stoppingToken),
-                ScheduledJobLoopAsync(stoppingToken), AiLoopAsync(stoppingToken));
+                ScheduledJobLoopAsync(stoppingToken), AiLoopAsync(stoppingToken),
+                MarketDataLoopAsync(stoppingToken), IctAnalysisLoopAsync(stoppingToken));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
         finally { LogStopped(logger, _workerId); }
@@ -77,6 +81,40 @@ public sealed partial class TradingCoachBackgroundWorker(
         }
     }
 
+    private async Task MarketDataLoopAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            var processed = false;
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                processed = await scope.ServiceProvider.GetRequiredService<IMarketDataJobProcessor>()
+                    .ProcessNextAsync(_workerId, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+            catch (Exception exception) { LogMarketDataFailure(logger, exception); }
+            if (!processed) await Task.Delay(marketDataSettings.JobPollInterval, token);
+        }
+    }
+
+    private async Task IctAnalysisLoopAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            var processed = false;
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                processed = await scope.ServiceProvider.GetRequiredService<IIctAnalysisJobProcessor>()
+                    .ProcessNextAsync(_workerId, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+            catch (Exception exception) { LogIctFailure(logger, exception); }
+            if (!processed) await Task.Delay(ictSettings.WorkerPollInterval, token);
+        }
+    }
+
     private static async Task WaitUntilCancelledAsync(CancellationToken token)
     {
         try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
@@ -96,4 +134,8 @@ public sealed partial class TradingCoachBackgroundWorker(
     private static partial void LogSchedulerFailure(ILogger logger, Exception exception);
     [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Created {ScheduledJobCount} durable weekly automation jobs.")]
     private static partial void LogScheduled(ILogger logger, int scheduledJobCount);
+    [LoggerMessage(EventId = 7, Level = LogLevel.Error, Message = "Market-data job iteration failed; credentials and provider content were not logged.")]
+    private static partial void LogMarketDataFailure(ILogger logger, Exception exception);
+    [LoggerMessage(EventId = 8, Level = LogLevel.Error, Message = "ICT analysis queue iteration failed; market evidence was not logged.")]
+    private static partial void LogIctFailure(ILogger logger, Exception exception);
 }

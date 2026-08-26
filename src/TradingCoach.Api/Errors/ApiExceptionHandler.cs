@@ -47,6 +47,17 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 StatusCodes.Status400BadRequest,
                 "Weekly AI review validation failed",
                 exception.Message),
+            MarketDataException market when market.Kind == MarketDataErrorKind.NotFound => (
+                StatusCodes.Status404NotFound, "Market data not found", exception.Message),
+            MarketDataException market when market.Kind == MarketDataErrorKind.Conflict => (
+                StatusCodes.Status409Conflict, "Market data conflict", exception.Message),
+            MarketDataException market when market.Kind is MarketDataErrorKind.ServiceUnavailable
+                or MarketDataErrorKind.TransientProvider => (
+                StatusCodes.Status503ServiceUnavailable, "Market data unavailable", exception.Message),
+            MarketDataException market when market.Kind == MarketDataErrorKind.Authentication => (
+                StatusCodes.Status503ServiceUnavailable, "Market data provider unavailable", exception.Message),
+            MarketDataException => (
+                StatusCodes.Status400BadRequest, "Market data validation failed", exception.Message),
             DbUpdateConcurrencyException => (
                 StatusCodes.Status409Conflict,
                 "Trade concurrency conflict",
@@ -61,7 +72,13 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 "An unexpected error occurred."),
         };
 
-        if (status >= StatusCodes.Status500InternalServerError)
+        if (exception is MarketDataException marketFailure)
+        {
+            // Provider exceptions may carry transport details in their inner exception.
+            // Keep API logs operationally useful without logging provider payloads or credentials.
+            LogMarketDataRequestFailure(logger, status, marketFailure.ErrorCode);
+        }
+        else if (status >= StatusCodes.Status500InternalServerError)
         {
             LogUnhandledError(logger, exception);
         }
@@ -90,6 +107,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         {
             problem.Extensions["code"] = aiException.ErrorCode;
         }
+        if (exception is MarketDataException marketDataException)
+        {
+            problem.Extensions["code"] = marketDataException.ErrorCode;
+        }
 
         await httpContext.Response.WriteAsJsonAsync(
             problem,
@@ -106,4 +127,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         Level = LogLevel.Warning,
         Message = "Request failed with status code {StatusCode}")]
     private static partial void LogRequestFailure(ILogger logger, int statusCode, Exception exception);
+
+    [LoggerMessage(
+        EventId = 3,
+        Level = LogLevel.Warning,
+        Message = "Market-data request failed with status code {StatusCode} and code {ErrorCode}; provider details were not logged")]
+    private static partial void LogMarketDataRequestFailure(ILogger logger, int statusCode, string errorCode);
 }

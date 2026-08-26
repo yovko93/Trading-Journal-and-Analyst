@@ -43,7 +43,10 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     public WebApplicationFactory<Program> CreateApiFactory(
         bool aiEnabled = false,
         IWeeklyReviewAiProvider? aiProvider = null,
-        IClock? clock = null) =>
+        IClock? clock = null,
+        bool marketDataEnabled = false,
+        bool syntheticMarketDataEnabled = false,
+        IHistoricalMarketDataProvider? marketDataProvider = null) =>
         new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
@@ -62,6 +65,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 builder.UseSetting("AiPricing:Models:test-model:InputPerMillionUsd", "2.0");
                 builder.UseSetting("AiPricing:Models:test-model:CachedInputPerMillionUsd", "0.5");
                 builder.UseSetting("AiPricing:Models:test-model:OutputPerMillionUsd", "10.0");
+                builder.UseSetting("MarketData:Enabled", marketDataEnabled.ToString());
+                builder.UseSetting("MarketData:SyntheticFixtureEnabled", syntheticMarketDataEnabled.ToString());
+                builder.UseSetting("MarketData:Databento:Enabled", marketDataEnabled.ToString());
                 builder.ConfigureServices(services =>
                 {
                     if (aiProvider is not null)
@@ -73,6 +79,11 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                     {
                         services.RemoveAll<IClock>();
                         services.AddSingleton(clock);
+                    }
+                    if (marketDataProvider is not null)
+                    {
+                        services.RemoveAll<IHistoricalMarketDataProvider>();
+                        services.AddSingleton(marketDataProvider);
                     }
                 });
             });

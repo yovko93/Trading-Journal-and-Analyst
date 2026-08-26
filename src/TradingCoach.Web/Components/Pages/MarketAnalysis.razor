@@ -1,9 +1,254 @@
 @page "/market-analysis"
 @attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
 
 <PageTitle>Market Analysis | TradingCoach</PageTitle>
 
-<h1>Market Analysis</h1>
-<div class="placeholder-card">
-    <p>Daily NQ, ES, and YM analysis will be added later. No market signals are generated in this milestone.</p>
+<div class="page-heading">
+    <div><h1>Market Analysis</h1><p class="muted">Historical deterministic analysis over persisted, unadjusted futures bars.</p></div>
+    <button class="secondary" @onclick="LoadAsync" disabled="@Loading">@(Loading ? "Loading…" : "Refresh")</button>
 </div>
+
+@if (Error is not null) { <div class="alert error">@Error</div> }
+
+<section class="panel market-toolbar">
+    <div class="form-grid">
+        <label>Product<select @bind="RootSymbol" @bind:after="ProductChangedAsync">
+            @foreach (var product in Products) { <option value="@product.RootSymbol">@product.RootSymbol — @product.Name</option> }
+        </select></label>
+        <label>Trading date<input type="date" @bind="SelectedDate" @bind:after="LoadBarsAsync" /></label>
+        <label>Series<select @bind="SeriesSymbol" @bind:after="LoadBarsAsync">
+            <option value="@RootSymbol">Continuous analytical series</option>
+            @foreach (var contract in Contracts) { <option value="@contract.Symbol">@contract.Symbol (explicit)</option> }
+        </select></label>
+        <label>Timeframe<select @bind="Timeframe" @bind:after="LoadBarsAsync">
+            <option value="@MarketTimeframe.OneMinute">1m</option><option value="@MarketTimeframe.FiveMinutes">5m</option>
+            <option value="@MarketTimeframe.FifteenMinutes">15m</option><option value="@MarketTimeframe.OneHour">1h</option>
+            <option value="@MarketTimeframe.FourHours">4h</option><option value="@MarketTimeframe.OneDay">1d</option>
+        </select></label>
+        <label>Roll rule<select @bind="RollRule" @bind:after="LoadAsync">
+            <option value="@FuturesRollRule.Volume">Volume</option><option value="@FuturesRollRule.Calendar">Calendar</option>
+            <option value="@FuturesRollRule.OpenInterest">Open interest</option>
+        </select></label>
+    </div>
+    <div class="toolbar-actions">
+        <button @onclick="RunAnalysisAsync" disabled="@(Loading || Bars.Count == 0)">Run ICT analysis</button>
+        @if (Analysis is not null)
+        {
+            <span class="status @Analysis.Status.ToString().ToLowerInvariant()">@Analysis.Status · @Analysis.FeatureCount features · @Analysis.WarningCount warnings</span>
+            @if (Analysis.IsStale) { <span class="status warning">Stale — recalculate</span> }
+        }
+    </div>
+</section>
+
+@if (Analysis?.Warnings.Count > 0)
+{
+    <details class="panel analysis-warnings">
+        <summary>@Analysis.WarningCount analysis warning(s)</summary>
+        <ul>@foreach (var warning in Analysis.Warnings) { <li><strong>@warning.Code:</strong> @warning.Message</li> }</ul>
+    </details>
+}
+
+@if (Current is not null)
+{
+    <section class="panel contract-strip">
+        <div><span>Resolved contract</span><strong>@Current.Contract.Symbol</strong></div>
+        <div><span>Expiration</span><strong>@Current.Contract.ExpirationAt.ToString("yyyy-MM-dd")</strong></div>
+        <div><span>Rule used</span><strong>@Current.RuleUsed@(Current.UsedFallback ? " (fallback)" : "")</strong></div>
+        <div><span>Previous</span><strong>@(Current.PreviousContractSymbol ?? "—")</strong></div>
+        <div><span>Next known</span><strong>@(Current.NextContractSymbol ?? "—")</strong></div>
+    </section>
+}
+
+<section class="panel ict-toggle-panel">
+    <div class="panel-title-row"><h2>ICT overlays</h2><span class="eyebrow">TradingCoach ICT rule set v1</span></div>
+    <div class="feature-toggles">
+        <label><input type="checkbox" @bind="ShowSwings" /> Swings</label>
+        <label><input type="checkbox" @bind="ShowDayLevels" /> PDH/PDL</label>
+        <label><input type="checkbox" @bind="ShowWeekLevels" /> PWH/PWL</label>
+        <label><input type="checkbox" @bind="ShowSessions" /> Sessions</label>
+        <label><input type="checkbox" @bind="ShowLiquidity" /> Liquidity</label>
+        <label><input type="checkbox" @bind="ShowSweeps" /> Sweeps</label>
+        <label><input type="checkbox" @bind="ShowFvg" /> FVG / IFVG</label>
+        <label><input type="checkbox" @bind="ShowStructure" /> MSS / BOS / CISD</label>
+        <label><input type="checkbox" @bind="ShowOrderBlocks" /> OB / Breakers</label>
+        <label><input type="checkbox" @bind="ShowOte" /> OTE</label>
+        <label><input type="checkbox" @bind="ShowSmt" /> SMT</label>
+        <label><input type="checkbox" @bind="ShowScenarios" /> Scenarios</label>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-title-row"><h2>@SeriesSymbol · @TimeframeLabel</h2><span class="status">@Bars.Count bars · @DistinctContracts contracts</span></div>
+    @if (!Bars.Any())
+    {
+        <div class="empty-state">No stored bars are available for this trading date. Load the synthetic fixture or request a historical backfill.</div>
+    }
+    else
+    {
+        <div class="candlestick-chart ict-chart" role="img" aria-label="Candlestick chart with deterministic ICT overlays and actual rollover boundaries">
+            <svg viewBox="0 0 1000 430" preserveAspectRatio="none">
+                @for (var row = 0; row <= 4; row++)
+                {
+                    var y = 20m + row * 90m;
+                    <line x1="35" y1="@y" x2="990" y2="@y" class="market-grid" />
+                }
+                @foreach (var zone in ChartZones)
+                {
+                    <rect x="@zone.X" y="@zone.Y" width="@zone.Width" height="@zone.Height" class="ict-zone @zone.ClassName"><title>@zone.Tooltip</title></rect>
+                }
+                @foreach (var level in ChartLevels)
+                {
+                    <line x1="@level.X1" y1="@level.Y" x2="990" y2="@level.Y" class="ict-level @level.ClassName"><title>@level.Tooltip</title></line>
+                    <title>@level.Label</title>
+                }
+                @foreach (var candle in ChartCandles)
+                {
+                    <g class="market-candle @(candle.Up ? "up" : "down")">
+                        <title>@candle.Tooltip</title><line x1="@candle.X" y1="@candle.HighY" x2="@candle.X" y2="@candle.LowY" />
+                        <rect x="@(candle.X - candle.Width / 2)" y="@candle.BodyY" width="@candle.Width" height="@candle.BodyHeight" />
+                    </g>
+                    @if (candle.Roll) { <line x1="@(candle.X - candle.Width)" y1="15" x2="@(candle.X - candle.Width)" y2="390" class="roll-marker" /> }
+                }
+                @foreach (var marker in ChartMarkers)
+                {
+                    <g class="ict-marker @marker.ClassName"><circle cx="@marker.X" cy="@marker.Y" r="5"><title>@marker.Label · @marker.Tooltip</title></circle></g>
+                }
+            </svg>
+        </div>
+        <div class="chart-legend"><span class="legend-up">Up candle</span><span class="legend-down">Down candle</span><span class="legend-roll">Contract roll</span><span class="legend-ict">Deterministic overlay</span>
+            @foreach (var symbol in Bars.Select(value => value.ContractSymbol).Distinct()) { <span>@symbol</span> }
+        </div>
+        <p class="muted">Historical deterministic analysis. Prices are unadjusted and every overlay is generated from persisted bar evidence. This is research context, not financial advice.</p>
+    }
+</section>
+
+@if (ShowScenarios && Scenarios.Count > 0)
+{
+    <section class="panel scenario-grid">
+        @foreach (var scenario in Scenarios.OrderByDescending(value => value.EvaluatedAtUtc).Take(4))
+        {
+            <article class="scenario-card @scenario.Direction.ToString().ToLowerInvariant()">
+                <div class="panel-title-row"><h3>@scenario.Direction @scenario.Type</h3><span class="scenario-score">@scenario.Score pts</span></div>
+                <p><strong>@scenario.State</strong> · @scenario.ModelCode</p>
+                <dl class="metric-list"><div><dt>Entry zone</dt><dd>@PriceRange(scenario.EntryZoneLow, scenario.EntryZoneHigh)</dd></div>
+                    <div><dt>Invalidation</dt><dd>@Price(scenario.InvalidationPrice)</dd></div>
+                    <div><dt>Objectives</dt><dd>@string.Join(" · ", scenario.Objectives.Select(value => value.Price.ToString("0.##")))</dd></div></dl>
+                <div class="factor-list">@foreach (var factor in scenario.Factors.Where(value => value.Satisfied)) { <span>+@factor.Weight @factor.RuleCode</span> }</div>
+            </article>
+        }
+    </section>
+}
+
+@if (Context is not null)
+{
+    <section class="panel context-panel">
+        <div class="panel-title-row"><h2>Current context</h2><span>@Context.RootSymbol · @Context.TimestampUtc.ToString("yyyy-MM-dd HH:mm 'UTC'")</span></div>
+        <div class="context-grid"><div><span>Session</span><strong>@(Context.SessionCode ?? "Outside analytical windows")</strong></div>
+            <div><span>Structure</span><strong>@string.Join(" · ", Context.Structures.Select(value => $"{value.Timeframe}: {value.State}"))</strong></div>
+            <div><span>Location</span><strong>@(Context.PriceLocation?.ToString() ?? "No active dealing range")</strong></div>
+            <div><span>Recent sweeps</span><strong>@Context.RecentSweeps.Count</strong></div>
+            <div><span>Active FVG / IFVG</span><strong>@Context.ActiveFairValueGaps.Count</strong></div>
+            <div><span>Active OB / breaker</span><strong>@Context.ActiveOrderBlocks.Count</strong></div>
+            <div><span>Recent SMT</span><strong>@Context.RecentSmt.Count</strong></div></div>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<FuturesProductResponse> Products = []; private IReadOnlyList<FuturesContractResponse> Contracts = [];
+    private IReadOnlyList<MarketBarResponse> Bars = []; private IReadOnlyList<IctFeatureResponse> Features = [];
+    private IReadOnlyList<IctScenarioResponse> Scenarios = []; private CurrentContractResponse? Current;
+    private IctAnalysisRunResponse? Analysis; private IctMarketContextResponse? Context;
+    private string RootSymbol = "NQ"; private string SeriesSymbol = "NQ"; private DateOnly SelectedDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    private MarketTimeframe Timeframe = MarketTimeframe.FiveMinutes; private FuturesRollRule RollRule = FuturesRollRule.Volume;
+    private bool Loading; private string? Error; private bool ShowSwings = true; private bool ShowDayLevels = true;
+    private bool ShowWeekLevels; private bool ShowSessions = true; private bool ShowLiquidity; private bool ShowSweeps = true;
+    private bool ShowFvg = true; private bool ShowStructure = true; private bool ShowOrderBlocks = true;
+    private bool ShowOte; private bool ShowSmt = true; private bool ShowScenarios = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { Products = await ApiClient.GetMarketDataProductsAsync(); await ProductChangedAsync(); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; }
+    }
+    private async Task ProductChangedAsync() { SeriesSymbol = RootSymbol; Contracts = await ApiClient.GetMarketDataContractsAsync(RootSymbol); Analysis = null; Features = []; Scenarios = []; Context = null; await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        Loading = true; Error = null;
+        try { Current = await ApiClient.GetCurrentMarketDataContractAsync(RootSymbol, RollRule); await LoadBarsAsync(); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; Bars = []; }
+        finally { Loading = false; }
+    }
+    private async Task LoadBarsAsync()
+    {
+        var (from, to) = TradingRange; Bars = await ApiClient.GetMarketBarsAsync(SeriesSymbol, from, to, Timeframe, RollRule, 5000);
+        Context = null;
+        if (Analysis is not null && Analysis.Status is IctAnalysisRunStatus.Completed or IctAnalysisRunStatus.CompletedWithWarnings)
+            await LoadAnalysisResultsAsync();
+    }
+    private async Task RunAnalysisAsync()
+    {
+        Loading = true; Error = null;
+        try
+        {
+            var (from, to) = TradingRange;
+            Analysis = await ApiClient.RunIctAnalysisAsync(new RequestIctAnalysis { Symbol = RootSymbol, From = from, To = to,
+                BaseTimeframe = MarketTimeframe.OneMinute, ConfigurationVersion = "ict-v1", ForceRecalculate = Analysis?.IsStale == true });
+            for (var attempt = 0; attempt < 20 && Analysis.Status is IctAnalysisRunStatus.Pending or IctAnalysisRunStatus.Running; attempt++)
+            { await Task.Delay(500); Analysis = await ApiClient.GetIctAnalysisAsync(Analysis.Id); }
+            if (Analysis.Status is IctAnalysisRunStatus.Completed or IctAnalysisRunStatus.CompletedWithWarnings) await LoadAnalysisResultsAsync();
+            else if (Analysis.Status == IctAnalysisRunStatus.Failed) Error = Analysis.SafeFailureReason ?? "ICT analysis failed.";
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; }
+        finally { Loading = false; }
+    }
+    private async Task LoadAnalysisResultsAsync()
+    {
+        if (Analysis is null) return;
+        var features = new List<IctFeatureResponse>();
+        for (var page = 1; ; page++)
+        {
+            var result = await ApiClient.GetIctFeaturesAsync(Analysis.Id, page);
+            features.AddRange(result.Items); if (features.Count >= result.TotalCount) break;
+        }
+        Features = features;
+        var scenarios = new List<IctScenarioResponse>();
+        for (var page = 1; ; page++)
+        {
+            var result = await ApiClient.GetIctScenariosAsync(Analysis.Id, page);
+            scenarios.AddRange(result.Items); if (scenarios.Count >= result.TotalCount) break;
+        }
+        Scenarios = scenarios;
+        if (Bars.Count > 0) { try { Context = await ApiClient.GetIctContextAsync(RootSymbol, Bars[^1].CloseTimeUtc); } catch (TradingCoachApiException) { Context = null; } }
+    }
+
+    private (DateTimeOffset From, DateTimeOffset To) TradingRange
+    {
+        get { var zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York"); return (Resolve(SelectedDate.AddDays(-1), new(18, 0), zone), Resolve(SelectedDate, new(17, 0), zone)); }
+    }
+    private static DateTimeOffset Resolve(DateOnly date, TimeOnly time, TimeZoneInfo zone)
+    { var local = DateTime.SpecifyKind(date.ToDateTime(time), DateTimeKind.Unspecified); while (zone.IsInvalidTime(local)) local = local.AddMinutes(1); var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local); return new DateTimeOffset(local, offset).ToUniversalTime(); }
+    private string TimeframeLabel => Timeframe switch { MarketTimeframe.OneMinute => "1m", MarketTimeframe.FiveMinutes => "5m", MarketTimeframe.FifteenMinutes => "15m", MarketTimeframe.OneHour => "1h", MarketTimeframe.FourHours => "4h", MarketTimeframe.OneDay => "1d", _ => Timeframe.ToString() };
+    private int DistinctContracts => Bars.Select(value => value.ContractSymbol).Distinct().Count();
+    private decimal MinimumPrice => Bars.Count == 0 ? 0 : Math.Min(Bars.Min(value => value.Low), VisibleFeatures.Where(value => value.PriceLow is not null).Select(value => value.PriceLow!.Value).DefaultIfEmpty(Bars.Min(value => value.Low)).Min());
+    private decimal MaximumPrice => Bars.Count == 0 ? 1 : Math.Max(Bars.Max(value => value.High), VisibleFeatures.Where(value => value.PriceHigh is not null).Select(value => value.PriceHigh!.Value).DefaultIfEmpty(Bars.Max(value => value.High)).Max());
+    private decimal Y(decimal price) { var range = Math.Max(0.000001m, MaximumPrice - MinimumPrice); return 390m - (price - MinimumPrice) / range * 360m; }
+    private decimal X(DateTimeOffset at) { if (Bars.Count < 2) return 500m; var span = (Bars[^1].OpenTimeUtc - Bars[0].OpenTimeUtc).Ticks; return span == 0 ? 500m : 45m + (at - Bars[0].OpenTimeUtc).Ticks * 935m / span; }
+    private IEnumerable<IctFeatureResponse> VisibleFeatures => Features.Where(value => (value.Timeframe == Timeframe || IsReference(value.FeatureType)) && IsEnabled(value.FeatureType));
+    private IEnumerable<CandleGeometry> ChartCandles { get { if (Bars.Count == 0) return []; var width = Math.Max(1.5m, Math.Min(10m, 900m / Bars.Count * 0.65m)); return Bars.Select(bar => { var x = X(bar.OpenTimeUtc); var openY = Y(bar.Open); var closeY = Y(bar.Close); return new CandleGeometry(x, Y(bar.High), Y(bar.Low), Math.Min(openY, closeY), Math.Max(1.2m, Math.Abs(closeY - openY)), width, bar.Close >= bar.Open, bar.IsFirstBarAfterRoll, $"{bar.OpenTimeUtc:O} | {bar.ContractSymbol} | O {bar.Open} H {bar.High} L {bar.Low} C {bar.Close} V {bar.Volume}"); }).ToArray(); } }
+    private IEnumerable<LevelGeometry> ChartLevels => VisibleFeatures.Where(value => value.Price is not null && IsLevel(value.FeatureType)).Select(value => new LevelGeometry(Math.Max(45m, X(value.DetectedAtUtc)), Y(value.Price!.Value), value.FeatureType.ToString(), Css(value), $"{value.FeatureType} · {value.Price} · {value.AlgorithmVersion}"));
+    private IEnumerable<ZoneGeometry> ChartZones => VisibleFeatures.Where(value => value.PriceLow is not null && value.PriceHigh is not null && IsZone(value.FeatureType)).Select(value => { var x = Math.Max(45m, X(value.DetectedAtUtc)); var y1 = Y(value.PriceHigh!.Value); var y2 = Y(value.PriceLow!.Value); return new ZoneGeometry(x, y1, Math.Max(4m, 990m - x), Math.Max(2m, y2 - y1), Css(value), $"{value.FeatureType} · {value.PriceLow}–{value.PriceHigh} · {value.State}"); });
+    private IEnumerable<MarkerGeometry> ChartMarkers => VisibleFeatures.Where(value => IsMarker(value.FeatureType)).Select(value => { var bar = Bars.OrderBy(item => Math.Abs((item.CloseTimeUtc - value.DetectedAtUtc).Ticks)).First(); var top = value.Direction == IctDirection.Bearish; return new MarkerGeometry(X(bar.OpenTimeUtc), top ? Y(bar.High) - 10m : Y(bar.Low) + 10m, Short(value.FeatureType), Css(value), $"{value.FeatureType} · {value.Direction} · {value.AlgorithmVersion}"); });
+    private bool IsEnabled(IctFeatureType type) => type switch { IctFeatureType.SwingHigh or IctFeatureType.SwingLow => ShowSwings, IctFeatureType.PreviousDayHigh or IctFeatureType.PreviousDayLow or IctFeatureType.PreviousDayOpen or IctFeatureType.PreviousDayClose => ShowDayLevels, IctFeatureType.PreviousWeekHigh or IctFeatureType.PreviousWeekLow or IctFeatureType.PreviousWeekOpen or IctFeatureType.PreviousWeekClose => ShowWeekLevels, IctFeatureType.SessionHigh or IctFeatureType.SessionLow => ShowSessions, IctFeatureType.EqualHighs or IctFeatureType.EqualLows => ShowLiquidity, IctFeatureType.LiquiditySweep or IctFeatureType.AsiaHighSweep or IctFeatureType.AsiaLowSweep or IctFeatureType.LondonHighSweep or IctFeatureType.LondonLowSweep or IctFeatureType.PreviousDayHighSweep or IctFeatureType.PreviousDayLowSweep or IctFeatureType.PreviousWeekHighSweep or IctFeatureType.PreviousWeekLowSweep => ShowSweeps, IctFeatureType.FairValueGap or IctFeatureType.InverseFairValueGap => ShowFvg, IctFeatureType.BreakOfStructure or IctFeatureType.MarketStructureShift or IctFeatureType.ChangeInStateOfDelivery => ShowStructure, IctFeatureType.OrderBlock or IctFeatureType.Breaker => ShowOrderBlocks, IctFeatureType.OteZone => ShowOte, IctFeatureType.SmtDivergence => ShowSmt, _ => false };
+    private static bool IsReference(IctFeatureType type) => type is IctFeatureType.PreviousDayHigh or IctFeatureType.PreviousDayLow or IctFeatureType.PreviousDayOpen or IctFeatureType.PreviousDayClose or IctFeatureType.PreviousWeekHigh or IctFeatureType.PreviousWeekLow or IctFeatureType.PreviousWeekOpen or IctFeatureType.PreviousWeekClose or IctFeatureType.SessionHigh or IctFeatureType.SessionLow;
+    private static bool IsLevel(IctFeatureType type) => IsReference(type) || type is IctFeatureType.SwingHigh or IctFeatureType.SwingLow or IctFeatureType.EqualHighs or IctFeatureType.EqualLows;
+    private static bool IsZone(IctFeatureType type) => type is IctFeatureType.FairValueGap or IctFeatureType.InverseFairValueGap or IctFeatureType.OrderBlock or IctFeatureType.Breaker or IctFeatureType.OteZone;
+    private static bool IsMarker(IctFeatureType type) => type is IctFeatureType.LiquiditySweep or IctFeatureType.BreakOfStructure or IctFeatureType.MarketStructureShift or IctFeatureType.ChangeInStateOfDelivery or IctFeatureType.SmtDivergence;
+    private static string Css(IctFeatureResponse value) => $"{value.FeatureType.ToString().ToLowerInvariant()} {value.Direction.ToString().ToLowerInvariant()}";
+    private static string Short(IctFeatureType type) => type switch { IctFeatureType.BreakOfStructure => "BOS", IctFeatureType.MarketStructureShift => "MSS", IctFeatureType.ChangeInStateOfDelivery => "CISD", IctFeatureType.SmtDivergence => "SMT", _ => "SWP" };
+    private static string Price(decimal? value) => value?.ToString("0.##") ?? "—"; private static string PriceRange(decimal? low, decimal? high) => low is null || high is null ? "—" : $"{low:0.##}–{high:0.##}";
+    private sealed record CandleGeometry(decimal X, decimal HighY, decimal LowY, decimal BodyY, decimal BodyHeight, decimal Width, bool Up, bool Roll, string Tooltip);
+    private sealed record LevelGeometry(decimal X1, decimal Y, string Label, string ClassName, string Tooltip);
+    private sealed record ZoneGeometry(decimal X, decimal Y, decimal Width, decimal Height, string ClassName, string Tooltip);
+    private sealed record MarkerGeometry(decimal X, decimal Y, string Label, string ClassName, string Tooltip);
+}

@@ -1,0 +1,52 @@
+@page "/settings/market-data"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Market Data Settings | TradingCoach</PageTitle>
+<div class="page-heading"><div><h1>Market Data</h1><p class="muted">Provider diagnostics, durable backfills, gaps, and ingestion audit.</p></div><button class="secondary" @onclick="LoadAsync">Refresh</button></div>
+@if (Error is not null) { <div class="alert error">@Error</div> }
+@if (Message is not null) { <div class="alert success">@Message</div> }
+
+@if (Diagnostics is not null)
+{
+    <section class="panel"><h2>Provider</h2><div class="metric-grid">
+        <div><strong>@(Diagnostics.ProviderEnabled ? "Enabled" : "Disabled")</strong><span>Status</span></div>
+        <div><strong>@Diagnostics.ProviderName</strong><span>Provider</span></div><div><strong>@Diagnostics.Dataset</strong><span>Dataset</span></div>
+        <div><strong>@Diagnostics.UnresolvedGapCount</strong><span>Open gaps</span></div><div><strong>@Diagnostics.SuspectBarCount</strong><span>Suspect bars</span></div>
+        <div><strong>@Diagnostics.InvalidBarCount</strong><span>Invalid bars</span></div>
+    </div><div class="latest-bars">@foreach (var value in Diagnostics.LatestBars) { <span><strong>@value.Key</strong> @(value.Value?.ToString("u") ?? "No bars")</span> }</div></section>
+}
+
+<section class="panel"><h2>Operations</h2><div class="form-grid">
+    <label>Product<select @bind="Symbol"><option>NQ</option><option>ES</option><option>YM</option></select></label>
+    <label>From UTC<input type="datetime-local" @bind="FromLocal" /></label><label>To UTC<input type="datetime-local" @bind="ToLocal" /></label>
+    <label>Timeframe<select @bind="BackfillTimeframe"><option value="@MarketTimeframe.OneMinute">1m</option><option value="@MarketTimeframe.OneDay">1d</option></select></label>
+</div><div class="button-row"><button class="primary" @onclick="BackfillAsync">Request historical backfill</button>
+<button class="secondary" @onclick="SyncAsync">Refresh contract catalog</button><button class="secondary" @onclick="SyntheticAsync">Load labeled synthetic fixture</button></div>
+<p class="muted">Provider and synthetic operations are durable Worker jobs. The synthetic action is disabled by server configuration unless explicitly enabled.</p></section>
+
+<section class="panel"><h2>Usage and licensing</h2><p class="muted">This page provides technical integration capability only. Deployment owners must hold the appropriate exchange/provider display, non-display, storage, redistribution, and future AI-use rights. Do not share raw CME data with unauthorized users.</p></section>
+
+<section class="panel"><h2>Detected gaps</h2>
+@if (!Gaps.Any()) { <div class="empty-state">No market-data gaps are recorded.</div> }
+else { <div class="table-wrap"><table><thead><tr><th>Contract</th><th>Range UTC</th><th>Missing</th><th>Status</th><th></th></tr></thead><tbody>
+@foreach (var gap in Gaps) { <tr><td>@gap.ContractSymbol</td><td>@gap.FromUtc.ToString("u") – @gap.ToUtc.ToString("u")</td><td>@gap.ExpectedMissingBars</td><td>@gap.Status</td><td>@if (gap.Status == MarketDataGapStatus.Open) { <button class="secondary compact" @onclick="() => RepairAsync(gap.Id)">Repair</button> }</td></tr> }
+</tbody></table></div> }</section>
+
+<section class="panel"><h2>Recent ingestion</h2><div class="table-wrap"><table><thead><tr><th>Started</th><th>Product</th><th>Type</th><th>Status</th><th>Records</th><th>Inserted</th><th>Updated</th><th>Duplicates</th><th>Rejected</th><th>Gaps</th></tr></thead><tbody>
+@foreach (var run in Ingestions) { <tr><td>@run.StartedAt.ToString("u")</td><td>@run.RootSymbol</td><td>@run.Type</td><td>@run.Status</td><td>@run.ProviderRecordCount</td><td>@run.InsertedCount</td><td>@run.UpdatedCount</td><td>@run.DuplicateCount</td><td>@run.RejectedCount</td><td>@run.GapCount</td></tr> }
+</tbody></table></div></section>
+
+@code {
+    private MarketDataDiagnosticsResponse? Diagnostics; private IReadOnlyList<MarketDataGapResponse> Gaps = [];
+    private IReadOnlyList<MarketDataIngestionResponse> Ingestions = []; private string? Error; private string? Message;
+    private string Symbol = "NQ"; private MarketTimeframe BackfillTimeframe = MarketTimeframe.OneMinute;
+    private DateTime FromLocal = DateTime.UtcNow.AddDays(-1); private DateTime ToLocal = DateTime.UtcNow;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync() { try { Diagnostics = await ApiClient.GetMarketDataDiagnosticsAsync(); Gaps = await ApiClient.GetMarketDataGapsAsync(); Ingestions = await ApiClient.GetMarketDataIngestionsAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+    private async Task BackfillAsync() => await Run(async () => await ApiClient.RequestMarketDataBackfillAsync(new() { Symbol = Symbol, From = new DateTimeOffset(DateTime.SpecifyKind(FromLocal, DateTimeKind.Utc)), To = new DateTimeOffset(DateTime.SpecifyKind(ToLocal, DateTimeKind.Utc)), Timeframe = BackfillTimeframe, ContractSelection = FuturesContractSelection.VolumeFrontMonth }), "Backfill queued.");
+    private async Task SyncAsync() => await Run(() => ApiClient.SynchronizeMarketDataCatalogAsync(), "Catalog synchronization queued.");
+    private async Task SyntheticAsync() => await Run(() => ApiClient.LoadSyntheticMarketDataFixtureAsync(), "Synthetic fixture queued.");
+    private async Task RepairAsync(Guid id) => await Run(() => ApiClient.RepairMarketDataGapAsync(id), "Gap repair queued.");
+    private async Task Run(Func<Task<MarketDataJobResponse>> action, string success) { Error = null; Message = null; try { var job = await action(); Message = $"{success} Job {job.Id.ToString()[..8]}."; await LoadAsync(); } catch (Exception ex) when (ex is TradingCoachApiException or HttpRequestException) { Error = ex.Message; } }
+}

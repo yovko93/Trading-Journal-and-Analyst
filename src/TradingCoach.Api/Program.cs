@@ -23,7 +23,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TradingCoachDbContext>()
-    .AddCheck<OperationalConfigurationHealthCheck>("automation_configuration");
+    .AddCheck<OperationalConfigurationHealthCheck>("operational_configuration");
 builder.Services.AddTradingCoachApplication();
 builder.Services.AddTradingCoachInfrastructure(builder.Configuration);
 var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];

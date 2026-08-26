@@ -5,7 +5,8 @@ namespace TradingCoach.Api.Health;
 
 internal sealed class OperationalConfigurationHealthCheck(
     AutomationRuntimeSettings automation,
-    WeeklyReviewAiRuntimeSettings ai) : IHealthCheck
+    WeeklyReviewAiRuntimeSettings ai,
+    MarketDataRuntimeSettings marketData) : IHealthCheck
 {
     public Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context, CancellationToken cancellationToken = default)
@@ -17,8 +18,11 @@ internal sealed class OperationalConfigurationHealthCheck(
             ["emailProvider"] = automation.EmailEnabled ? "enabled" : "disabled",
             ["emailProviderType"] = automation.EmailProvider,
             ["pricingCatalog"] = ai.PricingVersion,
+            ["marketDataProvider"] = marketData.ProviderName,
+            ["marketData"] = marketData.Enabled ? "enabled" : "disabled",
+            ["marketDataDataset"] = marketData.Dataset,
         };
         return Task.FromResult(HealthCheckResult.Healthy(
-            "Optional automation integrations are reported without making disabled features unhealthy.", data));
+            "Optional automation and market-data integrations are reported without making disabled features unhealthy.", data));
     }
 }
