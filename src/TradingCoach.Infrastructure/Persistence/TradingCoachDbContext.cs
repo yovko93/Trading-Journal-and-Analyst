@@ -83,6 +83,8 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
     public DbSet<IctScenarioFeatureReference> IctScenarioFeatureReferences => Set<IctScenarioFeatureReference>();
     public DbSet<IctScenarioOutcome> IctScenarioOutcomes => Set<IctScenarioOutcome>();
     public DbSet<IctAnalysisWarning> IctAnalysisWarnings => Set<IctAnalysisWarning>();
+    public DbSet<IctMarketAiAnalysis> IctMarketAiAnalyses => Set<IctMarketAiAnalysis>();
+    public DbSet<IctMarketAiAnalysisIctRun> IctMarketAiAnalysisIctRuns => Set<IctMarketAiAnalysisIctRun>();
 
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
 
@@ -785,6 +787,13 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
                 && value.CreatedAt >= from && value.CreatedAt < endExclusive)
             .OrderBy(value => value.CreatedAt).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<IctMarketAiAnalysis>> ListIctMarketAiAnalysesForUserAsync(
+        Guid userId, DateTimeOffset fromInclusive, DateTimeOffset endExclusive,
+        CancellationToken cancellationToken) => await IctMarketAiAnalyses.AsNoTracking()
+        .Include(value => value.AgentRun).Where(value => value.UserId == userId
+            && value.CreatedAt >= fromInclusive && value.CreatedAt < endExclusive)
+        .OrderBy(value => value.CreatedAt).ToListAsync(cancellationToken);
+
     public void AddUserNotification(UserNotification notification) => UserNotifications.Add(notification);
     public void AddNotificationDelivery(NotificationDelivery delivery) => NotificationDeliveries.Add(delivery);
 
@@ -1106,6 +1115,28 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             && (value.Status == IctAnalysisRunStatus.Completed
                 || value.Status == IctAnalysisRunStatus.CompletedWithWarnings))
         .OrderByDescending(value => value.CompletedAt).FirstOrDefaultAsync(cancellationToken);
+    public Task<IctAnalysisRun?> FindActiveIctAnalysisAtAsync(string rootSymbol, DateTimeOffset timestamp,
+        Guid requestedByUserId, CancellationToken cancellationToken) => IctAnalysisRuns.AsNoTracking()
+        .Where(value => value.RootSymbol == rootSymbol && value.FromUtc <= timestamp && value.ToUtc >= timestamp
+            && value.RequestedByUserId == requestedByUserId && !value.IsStale
+            && (value.Status == IctAnalysisRunStatus.Pending || value.Status == IctAnalysisRunStatus.Running))
+        .OrderByDescending(value => value.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+    public Task<IctAnalysisRun?> FindIctAnalysisRunForAiAsync(Guid id, CancellationToken cancellationToken) =>
+        IctAnalysisRuns.AsNoTracking().AsSplitQuery()
+            .Include(value => value.Warnings)
+            .Include(value => value.Features).ThenInclude(value => value.SourceReferences)
+            .Include(value => value.Scenarios).ThenInclude(value => value.Factors)
+            .Include(value => value.Scenarios).ThenInclude(value => value.Objectives)
+            .Include(value => value.Scenarios).ThenInclude(value => value.FeatureReferences)
+            .Include(value => value.Scenarios).ThenInclude(value => value.Outcome)
+            .SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+    public Task<MarketBar?> FindLatestMarketBarAtAsync(string rootSymbol, DateTimeOffset timestamp,
+        CancellationToken cancellationToken) => MarketBars.AsNoTracking()
+        .Include(value => value.FuturesContract).Include(value => value.FuturesProduct)
+        .Where(value => value.FuturesProduct!.RootSymbol == rootSymbol
+            && value.Timeframe == MarketTimeframe.OneMinute && value.CloseTimeUtc <= timestamp)
+        .OrderByDescending(value => value.CloseTimeUtc).ThenByDescending(value => value.ProviderUpdatedAt)
+        .FirstOrDefaultAsync(cancellationToken);
     public async Task<int> MarkOverlappingIctAnalysisRunsStaleAsync(DateTimeOffset barOpenTimeUtc,
         DateTimeOffset now, string reason, CancellationToken cancellationToken)
     {
@@ -1113,7 +1144,122 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             && value.ToUtc > barOpenTimeUtc && (value.Status == IctAnalysisRunStatus.Completed
                 || value.Status == IctAnalysisRunStatus.CompletedWithWarnings)).ToListAsync(cancellationToken);
         foreach (var run in runs) run.MarkStale(now, reason);
+        if (runs.Count > 0)
+        {
+            var ids = runs.Select(value => value.Id).ToArray();
+            var analyses = await IctMarketAiAnalyses.Where(value => !value.IsStale
+                && value.Sources.Any(source => ids.Contains(source.IctAnalysisRunId)))
+                .ToListAsync(cancellationToken);
+            foreach (var analysis in analyses) analysis.MarkStale(now, reason);
+        }
         return runs.Count;
+    }
+
+    public void AddIctMarketAiAnalysis(IctMarketAiAnalysis analysis, AgentRun run,
+        IReadOnlyCollection<IctMarketAiAnalysisIctRun> sources)
+    {
+        AgentRuns.Add(run);
+        IctMarketAiAnalyses.Add(analysis);
+        IctMarketAiAnalysisIctRuns.AddRange(sources);
+    }
+
+    public Task<IctMarketAiAnalysis?> FindEquivalentIctMarketAiAnalysisAsync(Guid userId,
+        string analysisKey, CancellationToken cancellationToken) => IctMarketAiAnalyses.AsNoTracking()
+        .Include(value => value.AgentRun).Include(value => value.Sources)
+        .Where(value => value.UserId == userId && value.AnalysisKey == analysisKey
+            && !value.IsStale && value.Status != IctMarketAiAnalysisStatus.Failed
+            && value.Status != IctMarketAiAnalysisStatus.Cancelled
+            && value.Status != IctMarketAiAnalysisStatus.Superseded)
+        .OrderByDescending(value => value.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<int> GetNextIctMarketAiGenerationAsync(Guid userId, string analysisKey,
+        CancellationToken cancellationToken) => (await IctMarketAiAnalyses
+        .Where(value => value.UserId == userId && value.AnalysisKey == analysisKey)
+        .MaxAsync(value => (int?)value.Generation, cancellationToken) ?? 0) + 1;
+
+    public async Task<(IReadOnlyList<IctMarketAiAnalysis> Items, int TotalCount)> ListIctMarketAiAnalysesAsync(
+        Guid userId, DateTimeOffset? fromInclusive, DateTimeOffset? toInclusive, IctMarketAiAnalysisStatus? status,
+        WeeklyReviewAiOutputLanguage? language, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = IctMarketAiAnalyses.AsNoTracking().Include(value => value.AgentRun)
+            .Where(value => value.UserId == userId);
+        if (fromInclusive is not null) query = query.Where(value => value.AsOfUtc >= fromInclusive);
+        if (toInclusive is not null) query = query.Where(value => value.AsOfUtc <= toInclusive);
+        if (status is not null) query = query.Where(value => value.Status == status);
+        if (language is not null) query = query.Where(value => value.OutputLanguage == language);
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderByDescending(value => value.AsOfUtc)
+            .ThenByDescending(value => value.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
+    public Task<IctMarketAiAnalysis?> FindIctMarketAiAnalysisAsync(Guid id, Guid userId, bool tracking,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<IctMarketAiAnalysis> query = IctMarketAiAnalyses.AsSplitQuery()
+            .Include(value => value.AgentRun).Include(value => value.Sources);
+        if (!tracking) query = query.AsNoTracking();
+        return query.SingleOrDefaultAsync(value => value.Id == id && value.UserId == userId,
+            cancellationToken);
+    }
+
+    public Task<IctMarketAiAnalysis?> FindIctMarketAiAnalysisForProcessingAsync(Guid id,
+        CancellationToken cancellationToken) => IctMarketAiAnalyses.AsSplitQuery()
+        .Include(value => value.AgentRun).Include(value => value.Sources)
+        .ThenInclude(value => value.IctAnalysisRun)
+        .SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+
+    public async Task<AgentRun?> ClaimNextIctMarketAgentRunAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var pending = AgentRunStatus.Pending.ToString();
+        var running = AgentRunStatus.Running.ToString();
+        var agentType = AgentType.DailyMarketAnalysis.ToString();
+        var candidate = await AgentRuns.FromSqlInterpolated($@"SELECT * FROM agent_runs
+            WHERE agent_type = {agentType} AND attempt_count < max_attempts
+              AND ((status = {pending} AND (next_attempt_at IS NULL OR next_attempt_at <= {now}))
+                OR (status = {running} AND lease_expires_at <= {now}))
+            ORDER BY COALESCE(next_attempt_at, created_at), created_at
+            FOR UPDATE SKIP LOCKED LIMIT 1").SingleOrDefaultAsync(cancellationToken);
+        if (candidate is null || !candidate.TryClaim(leaseOwner, now, leaseDuration))
+        { await transaction.CommitAsync(cancellationToken); return null; }
+        await SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return candidate;
+    }
+
+    public async Task<IReadOnlyList<IctMarketAiAnalysis>> ListCurrentIctMarketAiAnalysesAsync(Guid userId,
+        DateTimeOffset asOfUtc, CancellationToken cancellationToken) => await IctMarketAiAnalyses
+        .Where(value => value.UserId == userId && value.AsOfUtc == asOfUtc && value.IsCurrent)
+        .ToListAsync(cancellationToken);
+
+    public async Task<int> MarkIctMarketAiAnalysesStaleForSourceRunsAsync(
+        IReadOnlyCollection<Guid> sourceRunIds, DateTimeOffset now, string reason,
+        CancellationToken cancellationToken)
+    {
+        if (sourceRunIds.Count == 0) return 0;
+        var values = await IctMarketAiAnalyses.Where(value => !value.IsStale
+            && value.Sources.Any(source => sourceRunIds.Contains(source.IctAnalysisRunId)))
+            .ToListAsync(cancellationToken);
+        foreach (var value in values) value.MarkStale(now, reason);
+        return values.Count;
+    }
+
+    public async Task<int> MarkIctMarketAiAnalysesStaleForRecalculationAsync(IctAnalysisRun newRun,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var oldRunIds = await IctAnalysisRuns.AsNoTracking().Where(value => value.Id != newRun.Id
+                && value.RequestedByUserId == newRun.RequestedByUserId
+                && value.RootSymbol == newRun.RootSymbol && value.FromUtc < newRun.ToUtc
+                && value.ToUtc > newRun.FromUtc
+                && (value.Status == IctAnalysisRunStatus.Completed
+                    || value.Status == IctAnalysisRunStatus.CompletedWithWarnings))
+            .Select(value => value.Id).ToArrayAsync(cancellationToken);
+        return await MarkIctMarketAiAnalysesStaleForSourceRunsAsync(oldRunIds, now,
+            $"A newer {newRun.RootSymbol} deterministic ICT analysis replaced source evidence.",
+            cancellationToken);
     }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -1175,6 +1321,9 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
             .OnDelete(DeleteBehavior.Restrict);
         builder.Entity<MarketDataJob>()
             .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.RequestedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<IctMarketAiAnalysis>()
+            .HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

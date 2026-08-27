@@ -553,9 +553,24 @@ $env:DOCKER_API_VERSION = "1.43" # only for older Docker Engine versions
 dotnet test TradingCoach.sln --configuration Release --no-build --no-restore
 ```
 
-The suite contains 232 tests: 38 domain, 141 application/parser/calculation/provider-contract, and 53 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI.
+The suite contains 393 tests: 50 domain, 278 application/parser/calculation/provider-contract, and 65 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI.
 
 An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` and `OPENAI_LIVE_SMOKE_TEST=true`; see [docs/weekly-ai-review.md](docs/weekly-ai-review.md). It sends synthetic data only and is inert during ordinary test execution.
+
+## Historical ICT AI market analyst
+
+The `/market-analysis` workflow now combines the deterministic chart/context with an evidence-grounded historical AI interpretation for NQ, ES, and YM. Choose a trading date and New York as-of time, preview the exact bounded JSON, inspect data warnings, and then generate. Preview can prepare missing deterministic source runs and never contacts OpenAI. AI cards clearly separate exact deterministic scenario fields from interpretive prose; `NO TRADE` and `WAIT` are successful outcomes. Evidence chips link back to deterministic chart context, and owner-scoped history preserves hashes, model/prompt versions, decisions, cost, current, and stale state.
+
+External generation is off by default and requires both:
+
+```text
+MarketAnalysis__Ai__Enabled=true
+MarketAnalysis__Ai__MarketDataAiUseApproved=true
+```
+
+Only set the second value after the deployment owner confirms the active market-data license permits the intended external AI/non-display processing. Configure provider behavior with `OpenAI__MarketAnalysis__*`; supply the API key only to the Worker secret store. The official Responses API call uses strict JSON Schema, `store=false`, no tools/search, one optional semantic repair, and the existing durable `AgentRun`/cost telemetry.
+
+Local verification uses the synthetic fixture and fake market-AI provider; automated tests never call OpenAI. Start PostgreSQL, apply migrations, run API/Web/Worker, load the synthetic NQ/ES/YM fixture, run or allow preview to prepare the three deterministic ICT contexts, then retry **Preview Exact Input**. Leave the two guards false unless explicitly exercising provider generation. Full input/output, validation, endpoint, and limitation details are in [docs/ict-ai-market-analysis.md](docs/ict-ai-market-analysis.md).
 
 ## Current limitations
 
@@ -566,11 +581,11 @@ An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` a
 - drawdown percentage is null until a trustworthy pre-week balance baseline exists
 - development email delivery is logging-only; production needs an explicit provider implementation and deployment secrets
 - a single current approved price per model is configured; historical provider price-table ingestion is intentionally absent
-- no screenshot analysis, market data/signals, provider tools, billing, or automatic execution
+- no screenshot analysis, live market feed/signals, provider tools, billing, alerts, or automatic execution
 - no hard cancellation of an already-running provider call from the UI; application shutdown cancellation is supported and an expired lease is recoverable
 - AI cost is only an estimate and remains unavailable until pricing is explicitly configured
 - no execution-projection reconciliation; financially significant instrument corrections are rejected
 
 ## Recommended next milestone
 
-Harden production operations with a real transactional email adapter, distributed tracing/metrics export, queue-retention policy, and deployment runbooks. If Daily ICT market analysis is pursued later, keep it a separate bounded context with licensed market data and no automatic order execution; do not mix it into weekly coaching.
+Add the coordinated live NQ/ES/YM ingestion and candle-finalization boundary without changing deterministic ICT rules or enabling autonomous execution. Keep external AI dispatch behind explicit licensing approval, introduce observable live-data freshness/clock-skew controls, and only then consider opt-in analysis notifications.

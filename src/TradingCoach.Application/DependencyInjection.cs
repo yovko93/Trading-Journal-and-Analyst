@@ -79,6 +79,10 @@ public static class DependencyInjection
         services.AddScoped<IIctAnalysisJobProcessor, IctAnalysisJobProcessor>();
         services.AddScoped<IIctAnalysisStalenessService, IctAnalysisStalenessService>();
         services.AddScoped<IIctReplayAnalysisEngine, IctReplayAnalysisEngine>();
+        services.AddScoped<IIctMarketAiInputService, IctMarketAiInputService>();
+        services.AddScoped<IIctMarketAiService, IctMarketAiService>();
+        services.AddScoped<IIctMarketAiJobProcessor, IctMarketAiJobProcessor>();
+        services.AddSingleton<IIctMarketAiOutputValidator, IctMarketAiOutputValidator>();
         return services;
     }
 }

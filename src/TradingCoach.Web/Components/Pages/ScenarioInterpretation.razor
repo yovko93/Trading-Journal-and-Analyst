@@ -1,0 +1,23 @@
+<div class="ai-scenario-comparison">
+    <h4>@Title</h4>
+    <div class="deterministic-fields">
+        <span class="eyebrow">Deterministic</span>
+        <dl class="metric-list">
+            <div><dt>Model / state</dt><dd>@Scenario.ModelCode · @Scenario.ScenarioState</dd></div>
+            <div><dt>Score</dt><dd>@Scenario.ConfluenceScore</dd></div>
+            <div><dt>Entry</dt><dd>@Range(Scenario.EntryZoneLow, Scenario.EntryZoneHigh)</dd></div>
+            <div><dt>Invalidation</dt><dd>@Price(Scenario.InvalidationPrice)</dd></div>
+            <div><dt>Objectives</dt><dd>@string.Join(" · ", Scenario.Objectives.Select(value => Price(value.Price)))</dd></div>
+        </dl>
+    </div>
+    <div class="ai-fields"><span class="eyebrow">AI interpretation</span><p>@Scenario.Thesis</p></div>
+    <EvidenceChip Id="Scenario.ScenarioId" />
+    <EvidenceChips Ids="Scenario.SupportingFeatureIds" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IctMarketAiScenarioResponse Scenario { get; set; } = default!;
+    private static string Price(decimal? value) => value?.ToString("0.#########") ?? "—";
+    private static string Range(decimal? low, decimal? high) => low is null || high is null ? "—" : $"{Price(low)}–{Price(high)}";
+}

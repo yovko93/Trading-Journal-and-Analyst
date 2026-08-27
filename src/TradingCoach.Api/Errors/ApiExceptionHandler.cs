@@ -47,6 +47,14 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 StatusCodes.Status400BadRequest,
                 "Weekly AI review validation failed",
                 exception.Message),
+            IctMarketAiRequestException ai when ai.Kind == IctMarketAiRequestErrorKind.NotFound => (
+                StatusCodes.Status404NotFound, "ICT AI market analysis not found", exception.Message),
+            IctMarketAiRequestException ai when ai.Kind == IctMarketAiRequestErrorKind.Conflict => (
+                StatusCodes.Status409Conflict, "ICT AI market analysis conflict", exception.Message),
+            IctMarketAiRequestException ai when ai.Kind == IctMarketAiRequestErrorKind.ServiceUnavailable => (
+                StatusCodes.Status503ServiceUnavailable, "ICT AI market analysis unavailable", exception.Message),
+            IctMarketAiRequestException => (
+                StatusCodes.Status400BadRequest, "ICT AI market analysis validation failed", exception.Message),
             MarketDataException market when market.Kind == MarketDataErrorKind.NotFound => (
                 StatusCodes.Status404NotFound, "Market data not found", exception.Message),
             MarketDataException market when market.Kind == MarketDataErrorKind.Conflict => (
@@ -106,6 +114,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         if (exception is WeeklyReviewAiRequestException aiException)
         {
             problem.Extensions["code"] = aiException.ErrorCode;
+        }
+        if (exception is IctMarketAiRequestException marketAiException)
+        {
+            problem.Extensions["code"] = marketAiException.ErrorCode;
         }
         if (exception is MarketDataException marketDataException)
         {

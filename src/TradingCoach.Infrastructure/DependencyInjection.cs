@@ -38,6 +38,12 @@ public static class DependencyInjection
         services.AddSingleton<IWeeklyReviewAiPromptCatalog>(
             new WeeklyReviewAiPromptCatalog(aiSettings.PromptVersion, aiSettings.OutputSchemaVersion));
         services.AddSingleton<IWeeklyReviewAiProvider, OpenAiWeeklyReviewAiProvider>();
+        var marketAiSettings = IctMarketAiSettingsFactory.Create(configuration);
+        services.AddSingleton(marketAiSettings);
+        services.AddSingleton<IIctMarketAiPromptCatalog>(
+            new IctMarketAiPromptCatalog(marketAiSettings.PromptVersion,
+                marketAiSettings.OutputSchemaVersion));
+        services.AddSingleton<IIctMarketAnalysisAiProvider, OpenAiIctMarketAnalysisAiProvider>();
         services.AddSingleton(AutomationSettingsFactory.Create(configuration));
         services.AddSingleton<IEmailNotificationProvider, LoggingEmailNotificationProvider>();
         var marketData = DatabentoMarketDataSettingsFactory.Create(configuration);

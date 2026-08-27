@@ -1,0 +1,85 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "asOfUtc", "marketCondition", "crossMarketSummary", "crossMarket", "instruments", "globalWarnings"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "ict-market-analysis-output-v1" },
+    "asOfUtc": { "type": "string", "format": "date-time" },
+    "marketCondition": { "type": "string", "enum": ["bullish", "bearish", "neutral", "mixed", "range", "insufficient_data"] },
+    "crossMarketSummary": { "type": "string", "maxLength": 2000 },
+    "crossMarket": { "$ref": "#/$defs/crossMarket" },
+    "instruments": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/instrument" } },
+    "globalWarnings": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 500 } }
+  },
+  "$defs": {
+    "crossMarket": {
+      "type": "object", "additionalProperties": false,
+      "required": ["overallAlignment", "smtPresent", "smtDirection", "leaderInstrument", "summary", "supportingFeatureIds", "warnings"],
+      "properties": {
+        "overallAlignment": { "type": "string", "maxLength": 80 },
+        "smtPresent": { "type": "boolean" },
+        "smtDirection": { "type": ["string", "null"], "maxLength": 40 },
+        "leaderInstrument": { "type": ["string", "null"], "enum": ["NQ", "ES", "YM", null] },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "supportingFeatureIds": { "type": "array", "maxItems": 40, "items": { "type": "string", "format": "uuid" } },
+        "warnings": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 500 } }
+      }
+    },
+    "instrument": {
+      "type": "object", "additionalProperties": false,
+      "required": ["symbol", "bias", "decision", "marketSummary", "drawOnLiquidity", "primaryScenario", "alternativeScenario", "supportingFeatureIds", "opposingFeatureIds", "missingConfirmations", "noTradeConditions", "riskWarnings"],
+      "properties": {
+        "symbol": { "type": "string", "enum": ["NQ", "ES", "YM"] },
+        "bias": { "type": "string", "enum": ["bullish", "bearish", "neutral", "mixed", "insufficient_data"] },
+        "decision": { "type": "string", "enum": ["no_trade", "wait_for_confirmation", "candidate_long", "candidate_short", "insufficient_data"] },
+        "marketSummary": { "type": "string", "maxLength": 2000 },
+        "drawOnLiquidity": { "anyOf": [{ "$ref": "#/$defs/liquidity" }, { "type": "null" }] },
+        "primaryScenario": { "anyOf": [{ "$ref": "#/$defs/scenario" }, { "type": "null" }] },
+        "alternativeScenario": { "anyOf": [{ "$ref": "#/$defs/scenario" }, { "type": "null" }] },
+        "supportingFeatureIds": { "type": "array", "maxItems": 40, "items": { "type": "string", "format": "uuid" } },
+        "opposingFeatureIds": { "type": "array", "maxItems": 40, "items": { "type": "string", "format": "uuid" } },
+        "missingConfirmations": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 200 } },
+        "noTradeConditions": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 500 } },
+        "riskWarnings": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 500 } }
+      }
+    },
+    "liquidity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["featureId", "type", "price", "reason"],
+      "properties": {
+        "featureId": { "type": "string", "format": "uuid" },
+        "type": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "scenario": {
+      "type": "object", "additionalProperties": false,
+      "required": ["scenarioId", "modelCode", "direction", "scenarioState", "confluenceScore", "thesis", "entryZoneLow", "entryZoneHigh", "invalidationPrice", "objectives", "requiredConditionsAlreadySatisfied", "requiredConditionsStillMissing", "supportingFeatureIds"],
+      "properties": {
+        "scenarioId": { "type": "string", "format": "uuid" },
+        "modelCode": { "type": "string", "maxLength": 80 },
+        "direction": { "type": "string", "enum": ["Bullish", "Bearish", "Neutral", "bullish", "bearish", "neutral"] },
+        "scenarioState": { "type": "string", "enum": ["Watching", "Eligible", "Triggered"] },
+        "confluenceScore": { "type": "integer" },
+        "thesis": { "type": "string", "maxLength": 2000 },
+        "entryZoneLow": { "type": ["number", "null"] },
+        "entryZoneHigh": { "type": ["number", "null"] },
+        "invalidationPrice": { "type": ["number", "null"] },
+        "objectives": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/objective" } },
+        "requiredConditionsAlreadySatisfied": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 100 } },
+        "requiredConditionsStillMissing": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 100 } },
+        "supportingFeatureIds": { "type": "array", "maxItems": 40, "items": { "type": "string", "format": "uuid" } }
+      }
+    },
+    "objective": {
+      "type": "object", "additionalProperties": false,
+      "required": ["price", "featureId", "reason"],
+      "properties": {
+        "price": { "type": "number" },
+        "featureId": { "type": "string", "format": "uuid" },
+        "reason": { "type": "string", "maxLength": 1000 }
+      }
+    }
+  }
+}

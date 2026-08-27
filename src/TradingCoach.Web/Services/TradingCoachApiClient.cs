@@ -10,6 +10,7 @@ using TradingCoach.Contracts.Importing;
 using TradingCoach.Contracts.Notifications;
 using TradingCoach.Contracts.MarketData;
 using TradingCoach.Contracts.Ict;
+using TradingCoach.Contracts.MarketAnalysis;
 using TradingCoach.Contracts.Trades;
 using TradingCoach.Contracts.TradingAccounts;
 using TradingCoach.Contracts.WeeklyReviews;
@@ -484,6 +485,46 @@ public sealed class TradingCoachApiClient(
     public Task<IReadOnlyList<IctModelDefinitionResponse>> GetIctModelsAsync(
         CancellationToken cancellationToken = default) =>
         GetAuthorizedAsync<IReadOnlyList<IctModelDefinitionResponse>>("/api/ict/models", cancellationToken);
+
+    public Task<IctMarketAiInputPreviewResponse> PreviewIctMarketAiInputAsync(IctMarketAiRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<IctMarketAiRequest, IctMarketAiInputPreviewResponse>(
+            "/api/market-analysis/ai-input-preview", request, cancellationToken);
+
+    public Task<IctMarketAiQueueResponse> QueueIctMarketAiAnalysisAsync(IctMarketAiRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<IctMarketAiRequest, IctMarketAiQueueResponse>(
+            "/api/market-analysis/ai-analyses", request, cancellationToken);
+
+    public Task<PagedResponse<IctMarketAiAnalysisSummaryResponse>> GetIctMarketAiHistoryAsync(
+        int page = 1, int pageSize = 25, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<PagedResponse<IctMarketAiAnalysisSummaryResponse>>(
+            $"/api/market-analysis/ai-analyses?page={page}&pageSize={pageSize}", cancellationToken);
+
+    public Task<IctMarketAiAnalysisDetailsResponse> GetIctMarketAiAnalysisAsync(Guid id,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctMarketAiAnalysisDetailsResponse>(
+            $"/api/market-analysis/ai-analyses/{id:D}", cancellationToken);
+
+    public Task<IctMarketAiStatusResponse> GetIctMarketAiStatusAsync(Guid id,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctMarketAiStatusResponse>(
+            $"/api/market-analysis/ai-analyses/{id:D}/status", cancellationToken);
+
+    public Task<IctMarketAiAnalysisSummaryResponse> RetryIctMarketAiAnalysisAsync(Guid id,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, IctMarketAiAnalysisSummaryResponse>(
+            $"/api/market-analysis/ai-analyses/{id:D}/retry", new { }, cancellationToken);
+
+    public Task<IctMarketAiAnalysisSummaryResponse> CancelIctMarketAiAnalysisAsync(Guid id,
+        CancellationToken cancellationToken = default) =>
+        PostAuthorizedAsync<object, IctMarketAiAnalysisSummaryResponse>(
+            $"/api/market-analysis/ai-analyses/{id:D}/cancel", new { }, cancellationToken);
+
+    public Task<IctMarketAiEvidenceResponse> GetIctMarketAiEvidenceAsync(Guid id,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IctMarketAiEvidenceResponse>(
+            $"/api/market-analysis/ai-analyses/{id:D}/evidence", cancellationToken);
 
     private HttpClient Client => httpClientFactory.CreateClient("TradingCoach.Api");
 

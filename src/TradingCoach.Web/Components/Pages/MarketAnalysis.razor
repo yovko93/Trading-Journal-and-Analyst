@@ -5,9 +5,13 @@
 <PageTitle>Market Analysis | TradingCoach</PageTitle>
 
 <div class="page-heading">
-    <div><h1>Market Analysis</h1><p class="muted">Historical deterministic analysis over persisted, unadjusted futures bars.</p></div>
+    <div><h1>Market Analysis</h1><p class="muted">Historical / Replay analysis over persisted, unadjusted futures bars.</p></div>
     <button class="secondary" @onclick="LoadAsync" disabled="@Loading">@(Loading ? "Loading…" : "Refresh")</button>
 </div>
+
+<nav class="analysis-section-nav" aria-label="Market analysis sections">
+    <a href="#chart">Chart</a><a href="#ict-context">ICT Context</a><a href="#ai-market-analyst">AI Market Analyst</a>
+</nav>
 
 @if (Error is not null) { <div class="alert error">@Error</div> }
 
@@ -78,7 +82,7 @@
     </div>
 </section>
 
-<section class="panel">
+<section class="panel" id="chart">
     <div class="panel-title-row"><h2>@SeriesSymbol · @TimeframeLabel</h2><span class="status">@Bars.Count bars · @DistinctContracts contracts</span></div>
     @if (!Bars.Any())
     {
@@ -142,8 +146,8 @@
 
 @if (Context is not null)
 {
-    <section class="panel context-panel">
-        <div class="panel-title-row"><h2>Current context</h2><span>@Context.RootSymbol · @Context.TimestampUtc.ToString("yyyy-MM-dd HH:mm 'UTC'")</span></div>
+    <section class="panel context-panel" id="ict-context">
+        <div class="panel-title-row"><h2>ICT Context</h2><span>Deterministic ICT Engine · @Context.RootSymbol · @Context.TimestampUtc.ToString("yyyy-MM-dd HH:mm 'UTC'")</span></div>
         <div class="context-grid"><div><span>Session</span><strong>@(Context.SessionCode ?? "Outside analytical windows")</strong></div>
             <div><span>Structure</span><strong>@string.Join(" · ", Context.Structures.Select(value => $"{value.Timeframe}: {value.State}"))</strong></div>
             <div><span>Location</span><strong>@(Context.PriceLocation?.ToString() ?? "No active dealing range")</strong></div>
@@ -153,6 +157,85 @@
             <div><span>Recent SMT</span><strong>@Context.RecentSmt.Count</strong></div></div>
     </section>
 }
+
+<section class="panel ai-market-panel" id="ai-market-analyst">
+    <div class="panel-title-row">
+        <div><span class="eyebrow">Historical / Replay AI Analysis</span><h2>AI Market Analyst</h2></div>
+        <span class="status">Interpretation, not detection</span>
+    </div>
+    <p class="muted">The deterministic ICT Engine is authoritative. AI prose may be incorrect and can only select persisted scenarios and exact persisted levels.</p>
+    <div class="form-grid ai-market-controls">
+        <label>Trading date<input type="date" @bind="SelectedDate" @bind:after="AiSelectionChanged" /></label>
+        <label>As-of time (New York)<input type="time" step="60" @bind="AiTime" @bind:after="AiSelectionChanged" /></label>
+        <label>Language<select @bind="AiLanguage" @bind:after="AiSelectionChanged"><option value="@WeeklyReviewAiOutputLanguage.English">English</option><option value="@WeeklyReviewAiOutputLanguage.Bulgarian">Bulgarian</option></select></label>
+    </div>
+    <div class="quick-time-buttons" aria-label="New York as-of shortcuts">
+        @foreach (var value in new[] { "09:30", "10:00", "11:00", "12:00" })
+        { <button type="button" class="secondary" @onclick="() => SetAiTime(value)">@value NY</button> }
+    </div>
+    <div class="toolbar-actions">
+        <button class="secondary" @onclick="PreviewAiAsync" disabled="@AiLoading">Preview Exact Input</button>
+        <button @onclick="GenerateAiAsync" disabled="@(AiLoading || AiPreview is null)">Generate Analysis</button>
+        @if (AiLoading) { <span class="status running">Preparing deterministic NQ / ES / YM evidence…</span> }
+    </div>
+
+    @if (AiError is not null) { <div class="alert error">@AiError</div> }
+    @if (AiPreview is not null)
+    {
+        <div class="ai-preview-summary">
+            <div><span>As of</span><strong>@AiPreview.AsOfUtc.ToString("yyyy-MM-dd HH:mm 'UTC'")</strong></div>
+            <div><span>Sources</span><strong>@string.Join(" · ", AiPreview.Sources.Select(value => value.RootSymbol))</strong></div>
+            <div><span>ICT config</span><strong>@AiPreview.IctConfigurationVersion</strong></div>
+            <div><span>Evidence</span><strong>@AiPreview.FeatureCount features · @AiPreview.ScenarioCount scenarios</strong></div>
+            <div><span>Provider/model</span><strong>OpenAI · @AiPreview.Model</strong></div>
+            <div><span>Input</span><strong>@AiPreview.ApproximateUtf8Bytes bytes</strong></div>
+        </div>
+        @if (AiPreview.DataQualityWarnings.Count > 0)
+        { <div class="alert warning"><strong>Data-quality warnings</strong><ul>@foreach (var warning in AiPreview.DataQualityWarnings) { <li>@warning</li> }</ul></div> }
+        <details class="exact-ai-input"><summary>Exact structured input sent if generation is approved</summary><pre>@AiPreview.StructuredInput.GetRawText()</pre></details>
+    }
+
+    @if (AiDetails?.Output is not null)
+    {
+        var output = AiDetails.Output;
+        <div class="ai-cross-market">
+            <div class="panel-title-row"><h3>Cross-market</h3><span class="status">@output.MarketCondition</span></div>
+            <p><strong>@output.CrossMarket.OverallAlignment</strong> · SMT: @(output.CrossMarket.SmtPresent ? $"{output.CrossMarket.SmtDirection} / {output.CrossMarket.LeaderInstrument}" : "not present")</p>
+            <p>@output.CrossMarketSummary</p>
+            <EvidenceChips Ids="output.CrossMarket.SupportingFeatureIds" />
+        </div>
+        <div class="ai-instrument-grid">
+            @foreach (var instrument in output.Instruments.OrderBy(value => Array.IndexOf(new[] { "NQ", "ES", "YM" }, value.Symbol)))
+            {
+                <article class="ai-instrument-card @instrument.Decision.Replace("_", "-")">
+                    <div class="panel-title-row"><h3>@instrument.Symbol · @instrument.Bias</h3><span class="decision-badge">@instrument.Decision.Replace("_", " ")</span></div>
+                    @if (instrument.Decision == "no_trade") { <div class="no-trade-banner">NO TRADE</div> }
+                    <p>@instrument.MarketSummary</p>
+                    @if (instrument.DrawOnLiquidity is not null)
+                    { <p><strong>Draw on liquidity:</strong> @instrument.DrawOnLiquidity.Type @instrument.DrawOnLiquidity.Price.ToString("0.#########") <EvidenceChip Id="instrument.DrawOnLiquidity.FeatureId" /></p> }
+                    @if (instrument.PrimaryScenario is not null)
+                    { <ScenarioInterpretation Title="Primary scenario" Scenario="instrument.PrimaryScenario" /> }
+                    @if (instrument.AlternativeScenario is not null)
+                    { <ScenarioInterpretation Title="Alternative scenario" Scenario="instrument.AlternativeScenario" /> }
+                    @if (instrument.MissingConfirmations.Count > 0) { <h4>Waiting for</h4><ul>@foreach (var item in instrument.MissingConfirmations) { <li>@item</li> }</ul> }
+                    @if (instrument.NoTradeConditions.Count > 0) { <h4>No-trade conditions</h4><ul>@foreach (var item in instrument.NoTradeConditions) { <li>@item</li> }</ul> }
+                    @if (instrument.RiskWarnings.Count > 0) { <h4>Structural / data warnings</h4><ul>@foreach (var item in instrument.RiskWarnings) { <li>@item</li> }</ul> }
+                    <EvidenceChips Ids="instrument.SupportingFeatureIds" />
+                </article>
+            }
+        </div>
+    }
+</section>
+
+<section class="panel ai-history-panel">
+    <div class="panel-title-row"><h2>AI analysis history</h2><button class="secondary" @onclick="LoadAiHistoryAsync">Refresh history</button></div>
+    @if (AiHistory.Count == 0) { <div class="empty-state">No historical AI market analyses yet.</div> }
+    else
+    {
+        <div class="table-wrap"><table><thead><tr><th>As of</th><th>Generated</th><th>Status</th><th>NQ</th><th>ES</th><th>YM</th><th>Model / prompt</th><th>Current</th><th>Input hash</th><th>Cost</th></tr></thead>
+            <tbody>@foreach (var item in AiHistory) { <tr class="clickable-row" @onclick="() => OpenAiAsync(item.Id)"><td>@item.AsOfUtc.ToString("yyyy-MM-dd HH:mm")</td><td>@item.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td><td>@item.Status@(item.IsStale ? " · stale" : "")</td><td>@(item.NqDecision ?? "—")</td><td>@(item.EsDecision ?? "—")</td><td>@(item.YmDecision ?? "—")</td><td>@item.Model<br /><small>@item.PromptVersion</small></td><td>@(item.IsCurrent ? "Yes" : "No")</td><td><code>@item.AiInputHash[..12]</code></td><td>@(item.EstimatedCost?.ToString("0.000000") ?? "unknown") @item.CostCurrency</td></tr> }</tbody></table></div>
+    }
+</section>
 
 @code {
     private IReadOnlyList<FuturesProductResponse> Products = []; private IReadOnlyList<FuturesContractResponse> Contracts = [];
@@ -165,10 +248,14 @@
     private bool ShowWeekLevels; private bool ShowSessions = true; private bool ShowLiquidity; private bool ShowSweeps = true;
     private bool ShowFvg = true; private bool ShowStructure = true; private bool ShowOrderBlocks = true;
     private bool ShowOte; private bool ShowSmt = true; private bool ShowScenarios = true;
+    private TimeOnly AiTime = new(10, 0); private WeeklyReviewAiOutputLanguage AiLanguage = WeeklyReviewAiOutputLanguage.English;
+    private bool AiLoading; private string? AiError; private IctMarketAiInputPreviewResponse? AiPreview;
+    private IctMarketAiAnalysisDetailsResponse? AiDetails;
+    private IReadOnlyList<IctMarketAiAnalysisSummaryResponse> AiHistory = [];
 
     protected override async Task OnInitializedAsync()
     {
-        try { Products = await ApiClient.GetMarketDataProductsAsync(); await ProductChangedAsync(); }
+        try { Products = await ApiClient.GetMarketDataProductsAsync(); await ProductChangedAsync(); await LoadAiHistoryAsync(); }
         catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; }
     }
     private async Task ProductChangedAsync() { SeriesSymbol = RootSymbol; Contracts = await ApiClient.GetMarketDataContractsAsync(RootSymbol); Analysis = null; Features = []; Scenarios = []; Context = null; await LoadAsync(); }
@@ -181,6 +268,7 @@
     }
     private async Task LoadBarsAsync()
     {
+        AiPreview = null;
         var (from, to) = TradingRange; Bars = await ApiClient.GetMarketBarsAsync(SeriesSymbol, from, to, Timeframe, RollRule, 5000);
         Context = null;
         if (Analysis is not null && Analysis.Status is IctAnalysisRunStatus.Completed or IctAnalysisRunStatus.CompletedWithWarnings)
@@ -220,6 +308,58 @@
         }
         Scenarios = scenarios;
         if (Bars.Count > 0) { try { Context = await ApiClient.GetIctContextAsync(RootSymbol, Bars[^1].CloseTimeUtc); } catch (TradingCoachApiException) { Context = null; } }
+    }
+
+    private void SetAiTime(string value) { if (TimeOnly.TryParse(value, out var time)) AiTime = time; AiPreview = null; }
+    private void AiSelectionChanged() => AiPreview = null;
+    private DateTimeOffset AiAsOfUtc
+    {
+        get
+        {
+            return Resolve(SelectedDate, AiTime, TimeZoneInfo.FindSystemTimeZoneById("America/New_York"));
+        }
+    }
+    private async Task PreviewAiAsync()
+    {
+        AiLoading = true; AiError = null; AiPreview = null;
+        try { AiPreview = await ApiClient.PreviewIctMarketAiInputAsync(new() { AsOfUtc = AiAsOfUtc, OutputLanguage = AiLanguage }); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { AiError = exception.Message; }
+        finally { AiLoading = false; }
+    }
+    private async Task GenerateAiAsync()
+    {
+        if (AiPreview is null) return;
+        AiLoading = true; AiError = null;
+        try
+        {
+            var queued = await ApiClient.QueueIctMarketAiAnalysisAsync(new()
+            {
+                AsOfUtc = AiPreview.AsOfUtc,
+                OutputLanguage = AiPreview.OutputLanguage,
+            });
+            for (var attempt = 0; attempt < 30; attempt++)
+            {
+                var status = await ApiClient.GetIctMarketAiStatusAsync(queued.Analysis.Id);
+                if (status.Status is IctMarketAiAnalysisStatus.Completed or IctMarketAiAnalysisStatus.Superseded)
+                { AiDetails = await ApiClient.GetIctMarketAiAnalysisAsync(queued.Analysis.Id); break; }
+                if (status.Status is IctMarketAiAnalysisStatus.Failed or IctMarketAiAnalysisStatus.Cancelled)
+                { AiError = status.SafeFailureReason ?? "AI market analysis failed."; break; }
+                await Task.Delay(500);
+            }
+            await LoadAiHistoryAsync();
+        }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { AiError = exception.Message; }
+        finally { AiLoading = false; }
+    }
+    private async Task LoadAiHistoryAsync()
+    {
+        try { AiHistory = (await ApiClient.GetIctMarketAiHistoryAsync()).Items; }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { AiError ??= exception.Message; }
+    }
+    private async Task OpenAiAsync(Guid id)
+    {
+        try { AiDetails = await ApiClient.GetIctMarketAiAnalysisAsync(id); AiError = null; }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { AiError = exception.Message; }
     }
 
     private (DateTimeOffset From, DateTimeOffset To) TradingRange

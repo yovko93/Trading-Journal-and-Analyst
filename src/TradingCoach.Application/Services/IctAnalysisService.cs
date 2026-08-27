@@ -140,6 +140,7 @@ public sealed class IctAnalysisService(
             db.AddIctAnalysisWarning(new(run.Id, warning.Code, warning.Message,
                 warning.FromUtc, warning.ToUtc, clock.UtcNow));
         run.Complete(result.Features.Count, result.Warnings.Count, clock.UtcNow);
+        await db.MarkIctMarketAiAnalysesStaleForRecalculationAsync(run, clock.UtcNow, cancellationToken);
         await db.SaveChangesAsync(cancellationToken); await transaction.CommitAsync(cancellationToken);
     }
 

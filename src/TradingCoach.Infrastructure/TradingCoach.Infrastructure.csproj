@@ -25,5 +25,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Ai\Prompts\WeeklyReview\v1\*.md" />
     <EmbeddedResource Include="Ai\Prompts\WeeklyReview\v1\*.json" />
+    <EmbeddedResource Include="Ai\Prompts\IctMarketAnalysis\v1\*.md" />
+    <EmbeddedResource Include="Ai\Prompts\IctMarketAnalysis\v1\*.json" />
   </ItemGroup>
 </Project>

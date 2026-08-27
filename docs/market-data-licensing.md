@@ -16,4 +16,6 @@ The application therefore ships with Databento disabled, no credential, no live 
 
 The synthetic fixture is generated test data and is always labeled `SYNTHETIC-NOT-MARKET-TRUTH`. It is suitable for local functional testing but must not be represented as exchange data, used for market conclusions, or confused with licensed history.
 
+External ICT AI interpretation is separately disabled by default. Exact local preview is permitted, but provider queueing and Worker dispatch require both `MarketAnalysis:Ai:Enabled=true` and `MarketAnalysis:Ai:MarketDataAiUseApproved=true`. The approval switch is a deployment-owner attestation, not an entitlement decision by the software. Version 1 sends bounded derived feature/scenario context and no raw candle history, DBN, provider payload, or order-book data. Derived/non-display processing can still be licensed activity, so minimization does not replace agreement review.
+
 This document is operational guidance, not legal advice. Consult the current [Databento documentation](https://databento.com/docs) and applicable CME/provider agreements for authoritative terms.

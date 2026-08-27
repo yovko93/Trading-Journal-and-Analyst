@@ -19,6 +19,21 @@ public sealed class AgentRun
         string analysisKey,
         int maxAttempts,
         DateTimeOffset createdAt)
+        : this(AgentType.WeeklyTradingReview, provider, model, promptVersion,
+            outputSchemaVersion, inputHash, analysisKey, maxAttempts, createdAt)
+    {
+    }
+
+    public AgentRun(
+        AgentType agentType,
+        string provider,
+        string model,
+        string promptVersion,
+        string outputSchemaVersion,
+        string inputHash,
+        string analysisKey,
+        int maxAttempts,
+        DateTimeOffset createdAt)
     {
         if (maxAttempts is < 1 or > 20)
         {
@@ -26,7 +41,7 @@ public sealed class AgentRun
         }
 
         Id = Guid.NewGuid();
-        AgentType = AgentType.WeeklyTradingReview;
+        AgentType = Guard.Defined(agentType, nameof(agentType));
         Status = AgentRunStatus.Pending;
         Provider = Guard.Required(provider, nameof(provider));
         Model = Guard.Required(model, nameof(model));
@@ -46,6 +61,8 @@ public sealed class AgentRun
     public Guid? RelatedEntityId { get; private set; }
     public Guid? WeeklyReviewAiAnalysisId { get; private set; }
     public WeeklyReviewAiAnalysis? WeeklyReviewAiAnalysis { get; private set; }
+    public Guid? IctMarketAiAnalysisId { get; private set; }
+    public IctMarketAiAnalysis? IctMarketAiAnalysis { get; private set; }
     public string Provider { get; private set; } = string.Empty;
     public string? Model { get; private set; }
     public string? PromptVersion { get; private set; }
@@ -83,6 +100,16 @@ public sealed class AgentRun
             throw new DomainValidationException("AgentRun is already attached to an AI analysis.");
         WeeklyReviewAiAnalysisId = Guard.NotEmpty(weeklyReviewAiAnalysisId, nameof(weeklyReviewAiAnalysisId));
         RelatedEntityId = weeklyReviewAiAnalysisId;
+    }
+
+    public void AttachIctMarketAnalysis(Guid analysisId)
+    {
+        if (IctMarketAiAnalysisId is not null || WeeklyReviewAiAnalysisId is not null)
+            throw new DomainValidationException("AgentRun is already attached to an AI analysis.");
+        if (AgentType != AgentType.DailyMarketAnalysis)
+            throw new DomainValidationException("AgentRun has the wrong agent type for ICT market analysis.");
+        IctMarketAiAnalysisId = Guard.NotEmpty(analysisId, nameof(analysisId));
+        RelatedEntityId = analysisId;
     }
 
     public bool TryClaim(string leaseOwner, DateTimeOffset now, TimeSpan leaseDuration)

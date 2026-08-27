@@ -311,3 +311,24 @@ Market data is global, while analysis runs and all result endpoints are owner-sc
 The future live-data boundary is the existing provider-neutral event stream: a coordinated live NQ/ES/YM source can feed the replay state without changing detector rules. This milestone does not publish alerts or execute trades. The future AI boundary is downstream of persisted features/evidence only. An AI system may explain deterministic output, but it must not manufacture, mutate, or become authoritative for features, scenario scores, or historical outcomes.
 
 See [ict-engine.md](ict-engine.md) for exact `ict-v1` definitions and [ict-scenarios.md](ict-scenarios.md) for model/scoring rules.
+
+## Evidence-grounded historical ICT AI analyst
+
+The AI market analyst is strictly downstream of persisted deterministic evidence:
+
+```text
+canonical market data
+  -> deterministic ICT runs/features/scenarios
+  -> historical AsOfUtc reconstruction for NQ + ES + YM
+  -> bounded canonical AI input and SHA-256 identity
+  -> durable AgentRun (DailyMarketAnalysis)
+  -> Responses API strict output (store=false, no tools)
+  -> exact ID/decimal semantic validation and one repair
+  -> owner-scoped versioned result/history
+```
+
+Application owns source resolution, as-of state reconstruction, canonical input, idempotency, output evidence validation, and orchestration. Domain owns analysis/source lifecycle invariants. Infrastructure reuses the official provider adapter, prompt-resource hashing, EF/PostgreSQL leasing, cost catalog, and error mapping. API exposes preview/queue/history/status/evidence operations. Web labels deterministic values as authoritative and AI text as interpretation.
+
+The input builder removes later feature transitions and all scenario outcome/performance fields. It selects only `Watching`, `Eligible`, and `Triggered` scenarios as they existed at the timestamp. The validator prevents a `Watching` scenario from becoming actionable and performs exact decimal comparison for entries, invalidations, objectives, and liquidity draws. Bar revisions and deterministic recalculation propagate staleness through normalized source-run links without deleting research history.
+
+External dispatch has a separate market-data licensing attestation in addition to the feature switch. Preview stays local. There is no automatic daily scheduler or live-data loop; a future coordinated live provider can terminate at the same canonical-bar/ICT boundary without moving detection into AI. See [ict-ai-market-analysis.md](ict-ai-market-analysis.md).

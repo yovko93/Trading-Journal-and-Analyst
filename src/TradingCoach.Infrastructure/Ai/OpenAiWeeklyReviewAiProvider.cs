@@ -32,7 +32,7 @@ internal sealed class OpenAiWeeklyReviewAiProvider(
         var prompt = request.IsSemanticRepair
             ? $"{request.SystemPrompt}\n\n{request.Instructions}\n\nThis is the one permitted semantic repair. Correct only these validation defects and return the complete schema again:\n{JsonSerializer.Serialize(request.SemanticValidationErrors)}"
             : $"{request.SystemPrompt}\n\n{request.Instructions}";
-        var input = $"BEGIN_WEEKLY_REVIEW_JSON\n{request.StructuredInputJson}\nEND_WEEKLY_REVIEW_JSON";
+        var input = $"BEGIN_{request.InputEnvelopeName}_JSON\n{request.StructuredInputJson}\nEND_{request.InputEnvelopeName}_JSON";
         var creation = new CreateResponseOptions
         {
             Model = request.Model,
@@ -46,9 +46,9 @@ internal sealed class OpenAiWeeklyReviewAiProvider(
             TextOptions = new()
             {
                 TextFormat = ResponseTextFormat.CreateJsonSchemaFormat(
-                    "weekly_review_output",
+                    request.OutputFormatName,
                     BinaryData.FromString(request.OutputSchemaJson),
-                    "Evidence-linked weekly trading review interpretation",
+                    request.OutputDescription,
                     jsonSchemaIsStrict: true),
             },
         };
@@ -119,7 +119,7 @@ internal sealed class OpenAiWeeklyReviewAiProvider(
             ReasoningOptions = new() { ReasoningEffortLevel = new(request.ReasoningEffort) },
             TextOptions = new()
             {
-                TextFormat = ResponseTextFormat.CreateJsonSchemaFormat("weekly_review_output",
+                TextFormat = ResponseTextFormat.CreateJsonSchemaFormat(request.OutputFormatName,
                     BinaryData.FromString(request.OutputSchemaJson), null, true),
             },
         };

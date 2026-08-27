@@ -1,0 +1,8 @@
+@if (Ids.Count > 0)
+{
+    <div class="evidence-chip-list" aria-label="Persisted evidence links">
+        @foreach (var id in Ids.Distinct()) { <EvidenceChip Id="id" /> }
+    </div>
+}
+
+@code { [Parameter] public IReadOnlyList<Guid> Ids { get; set; } = []; }

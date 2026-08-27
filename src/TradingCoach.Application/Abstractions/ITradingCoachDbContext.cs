@@ -256,6 +256,9 @@ public interface ITradingCoachDbContext
     Task<IReadOnlyList<WeeklyReviewAiAnalysis>> ListWeeklyReviewAiAnalysesForUserAsync(
         Guid userId, DateTimeOffset from, DateTimeOffset endExclusive, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
+    Task<IReadOnlyList<IctMarketAiAnalysis>> ListIctMarketAiAnalysesForUserAsync(
+        Guid userId, DateTimeOffset fromInclusive, DateTimeOffset endExclusive,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
 
     void AddUserNotification(UserNotification notification) => throw new NotSupportedException();
     void AddNotificationDelivery(NotificationDelivery delivery) => throw new NotSupportedException();
@@ -380,8 +383,38 @@ public interface ITradingCoachDbContext
         CancellationToken cancellationToken) => throw new NotSupportedException();
     Task<IctAnalysisRun?> FindLatestIctAnalysisAtAsync(string rootSymbol, DateTimeOffset timestamp,
         Guid requestedByUserId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctAnalysisRun?> FindActiveIctAnalysisAtAsync(string rootSymbol, DateTimeOffset timestamp,
+        Guid requestedByUserId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctAnalysisRun?> FindIctAnalysisRunForAiAsync(Guid id, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<MarketBar?> FindLatestMarketBarAtAsync(string rootSymbol, DateTimeOffset timestamp,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
     Task<int> MarkOverlappingIctAnalysisRunsStaleAsync(DateTimeOffset barOpenTimeUtc,
         DateTimeOffset now, string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    void AddIctMarketAiAnalysis(IctMarketAiAnalysis analysis, AgentRun run,
+        IReadOnlyCollection<IctMarketAiAnalysisIctRun> sources) => throw new NotSupportedException();
+    Task<IctMarketAiAnalysis?> FindEquivalentIctMarketAiAnalysisAsync(Guid userId, string analysisKey,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<int> GetNextIctMarketAiGenerationAsync(Guid userId, string analysisKey,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<(IReadOnlyList<IctMarketAiAnalysis> Items, int TotalCount)> ListIctMarketAiAnalysesAsync(
+        Guid userId, DateTimeOffset? fromInclusive, DateTimeOffset? toInclusive, IctMarketAiAnalysisStatus? status,
+        WeeklyReviewAiOutputLanguage? language, int page, int pageSize,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctMarketAiAnalysis?> FindIctMarketAiAnalysisAsync(Guid id, Guid userId, bool tracking,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IctMarketAiAnalysis?> FindIctMarketAiAnalysisForProcessingAsync(Guid id,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<AgentRun?> ClaimNextIctMarketAgentRunAsync(string leaseOwner, DateTimeOffset now,
+        TimeSpan leaseDuration, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<IReadOnlyList<IctMarketAiAnalysis>> ListCurrentIctMarketAiAnalysesAsync(Guid userId,
+        DateTimeOffset asOfUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<int> MarkIctMarketAiAnalysesStaleForSourceRunsAsync(IReadOnlyCollection<Guid> sourceRunIds,
+        DateTimeOffset now, string reason, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+    Task<int> MarkIctMarketAiAnalysesStaleForRecalculationAsync(IctAnalysisRun newRun,
+        DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     Task<ITradingCoachTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 

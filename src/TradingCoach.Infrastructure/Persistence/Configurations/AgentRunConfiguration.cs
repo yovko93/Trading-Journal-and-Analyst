@@ -35,6 +35,7 @@ internal sealed class AgentRunConfiguration : IEntityTypeConfiguration<AgentRun>
         builder.HasIndex(run => new { run.AgentType, run.CreatedAt });
         builder.HasIndex(run => run.RelatedEntityId);
         builder.HasIndex(run => run.WeeklyReviewAiAnalysisId).IsUnique();
+        builder.HasIndex(run => run.IctMarketAiAnalysisId).IsUnique();
         builder.HasIndex(run => new { run.Status, run.NextAttemptAt });
         builder.HasIndex(run => run.LeaseExpiresAt);
         builder.HasIndex(run => run.AnalysisKey);

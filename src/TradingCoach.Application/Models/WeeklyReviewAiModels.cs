@@ -212,7 +212,12 @@ public sealed record WeeklyReviewAiProviderRequest(
     int MaximumOutputTokens,
     string ClientRequestId,
     bool IsSemanticRepair,
-    IReadOnlyList<string> SemanticValidationErrors);
+    IReadOnlyList<string> SemanticValidationErrors)
+{
+    public string InputEnvelopeName { get; init; } = "WEEKLY_REVIEW";
+    public string OutputFormatName { get; init; } = "weekly_review_output";
+    public string OutputDescription { get; init; } = "Evidence-linked weekly trading review interpretation";
+}
 
 public sealed record WeeklyReviewAiProviderResult(
     string Provider,

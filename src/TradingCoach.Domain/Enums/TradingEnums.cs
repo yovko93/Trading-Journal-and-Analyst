@@ -248,6 +248,16 @@ public enum WeeklyReviewAiAnalysisStatus
     Superseded,
 }
 
+public enum IctMarketAiAnalysisStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+    Superseded,
+}
+
 public enum WeeklyReviewAiOutputLanguage
 {
     English,

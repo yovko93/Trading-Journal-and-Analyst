@@ -209,6 +209,7 @@ public enum WeeklyReviewAiAnalysisStatus { Pending, Running, Completed, Failed, 
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum WeeklyReviewAiOutputLanguage { English, Bulgarian }
+public enum IctMarketAiAnalysisStatus { Pending, Running, Completed, Failed, Cancelled, Superseded }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum WeeklyAutomationRunStatus
