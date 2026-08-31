@@ -20,6 +20,66 @@ public interface ILiveMarketDataProvider
         LiveMarketDataSubscription subscription, CancellationToken cancellationToken);
 }
 
+public interface ILiveGatewayConnection : IAsyncDisposable
+{
+    LiveGatewayConnectionInfo Info { get; }
+    IAsyncEnumerable<LiveGatewayEvent> ReadAllAsync(CancellationToken cancellationToken);
+}
+
+public interface ILiveRawMarketDataClient
+{
+    string ProviderName { get; }
+    Task<ILiveGatewayConnection> ConnectAsync(
+        LiveMarketSubscription subscription, CancellationToken cancellationToken);
+}
+
+public interface ILiveCandleBuilder
+{
+    LiveCandleProcessResult Process(LiveTradeEvent trade);
+    IReadOnlyList<LiveBuiltBar> AdvanceWatermark(UnixNanoseconds eventWatermark);
+    IReadOnlyList<LivePartialBar> GetPartialBars();
+    IReadOnlyList<LiveBuiltBar> HandleContractRoll(string rootSymbol,
+        string oldContractSymbol, UnixNanoseconds eventWatermark);
+}
+
+public interface ILiveCrossMarketCoordinator
+{
+    IReadOnlyList<LiveTradeEvent> Add(LiveTradeEvent trade);
+    IReadOnlyList<LiveTradeEvent> Flush();
+    int BufferedCount { get; }
+}
+
+public interface ILiveRecoveryCoordinator
+{
+    LiveMarketDataRecoveryDecision Decide(
+        IReadOnlyCollection<LiveReplayCursor> cursors, DateTimeOffset now);
+    Task RecoverHistoricallyAsync(IReadOnlyCollection<LiveReplayCursor> cursors,
+        DateTimeOffset throughUtc, CancellationToken cancellationToken);
+}
+
+public interface ILiveMarketDataPipeline
+{
+    Task RunAsync(string workerInstanceId, CancellationToken cancellationToken);
+}
+
+public interface ILiveMarketDataQueryService
+{
+    Task<LiveMarketDataStatusModel> GetStatusAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<MarketBarDto>> GetRecentBarsAsync(string symbol,
+        MarketTimeframe timeframe, int count, CancellationToken cancellationToken);
+    IReadOnlyList<LivePartialBar> GetPartialBars(string? symbol = null);
+    Task<LiveIctContextModel> GetIctContextAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<IctDetectedScenario>> GetIctScenariosAsync(
+        LiveIctScenarioQuery query, CancellationToken cancellationToken);
+}
+
+public interface IIctIncrementalAnalysisEngine
+{
+    Task<LiveIctContextModel> UpdateAsync(DateTimeOffset asOfUtc,
+        CancellationToken cancellationToken);
+    LiveIctContextModel? Current { get; }
+}
+
 public interface ICmeFuturesSymbolParser
 {
     CmeContractSymbol Parse(string symbol, int referenceYear);

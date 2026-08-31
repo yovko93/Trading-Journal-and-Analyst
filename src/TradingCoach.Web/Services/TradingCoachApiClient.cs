@@ -459,6 +459,47 @@ public sealed class TradingCoachApiClient(
         CancellationToken cancellationToken = default) =>
         PostAuthorizedAsync<object, MarketDataJobResponse>("/api/market-data/synthetic-fixture", new { }, cancellationToken);
 
+    public Task<LiveMarketDataStatusResponse> GetLiveMarketDataStatusAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<LiveMarketDataStatusResponse>("/api/market-data/live/status", cancellationToken);
+
+    public Task<IReadOnlyList<MarketBarResponse>> GetLiveMarketBarsAsync(string symbol,
+        MarketTimeframe timeframe, int count = 300, CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<MarketBarResponse>>(
+            $"/api/market-data/live/bars?symbol={Uri.EscapeDataString(symbol)}&timeframe={TimeframeCode(timeframe)}&count={count}",
+            cancellationToken);
+
+    public Task<IReadOnlyList<LivePartialBarResponse>> GetLivePartialBarsAsync(string? symbol = null,
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<IReadOnlyList<LivePartialBarResponse>>(
+            $"/api/market-data/live/partial{(string.IsNullOrWhiteSpace(symbol) ? string.Empty : $"?symbol={Uri.EscapeDataString(symbol)}")}",
+            cancellationToken);
+
+    public Task<LiveIctContextResponse> GetLiveIctContextAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAuthorizedAsync<LiveIctContextResponse>("/api/ict/live/context", cancellationToken);
+
+    public Task<IReadOnlyList<LiveIctScenarioResponse>> GetLiveIctScenariosAsync(string? symbol = null,
+        IctScenarioState? state = null, int? minimumScore = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(symbol)) query.Add($"symbol={Uri.EscapeDataString(symbol)}");
+        if (state is not null) query.Add($"state={state}");
+        if (minimumScore is not null) query.Add($"minimumScore={minimumScore}");
+        return GetAuthorizedAsync<IReadOnlyList<LiveIctScenarioResponse>>(
+            $"/api/ict/live/scenarios{(query.Count == 0 ? string.Empty : $"?{string.Join('&', query)}")}",
+            cancellationToken);
+    }
+
+    private static string TimeframeCode(MarketTimeframe timeframe) => timeframe switch
+    {
+        MarketTimeframe.OneMinute => "1m", MarketTimeframe.TwoMinutes => "2m",
+        MarketTimeframe.FiveMinutes => "5m", MarketTimeframe.FifteenMinutes => "15m",
+        _ => throw new ArgumentOutOfRangeException(nameof(timeframe), timeframe,
+            "Live charts support 1m, 2m, 5m, and 15m."),
+    };
+
     public Task<IctAnalysisRunResponse> RunIctAnalysisAsync(RequestIctAnalysis request,
         CancellationToken cancellationToken = default) =>
         PostAuthorizedAsync<RequestIctAnalysis, IctAnalysisRunResponse>("/api/ict/analyses", request, cancellationToken);

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TradingCoach.Application.Exceptions;
+using TradingCoach.Application.Services;
 using TradingCoach.Domain.Exceptions;
 
 namespace TradingCoach.Api.Errors;
@@ -66,6 +67,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
                 StatusCodes.Status503ServiceUnavailable, "Market data provider unavailable", exception.Message),
             MarketDataException => (
                 StatusCodes.Status400BadRequest, "Market data validation failed", exception.Message),
+            LiveMarketDataException liveMarket when liveMarket.Reconnectable => (
+                StatusCodes.Status503ServiceUnavailable, "Live market data unavailable", exception.Message),
+            LiveMarketDataException => (
+                StatusCodes.Status400BadRequest, "Live market data validation failed", exception.Message),
             DbUpdateConcurrencyException => (
                 StatusCodes.Status409Conflict,
                 "Trade concurrency conflict",
@@ -85,6 +90,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
             // Provider exceptions may carry transport details in their inner exception.
             // Keep API logs operationally useful without logging provider payloads or credentials.
             LogMarketDataRequestFailure(logger, status, marketFailure.ErrorCode);
+        }
+        else if (exception is LiveMarketDataException liveFailure)
+        {
+            LogMarketDataRequestFailure(logger, status, liveFailure.ErrorCode);
         }
         else if (status >= StatusCodes.Status500InternalServerError)
         {
@@ -122,6 +131,10 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
         if (exception is MarketDataException marketDataException)
         {
             problem.Extensions["code"] = marketDataException.ErrorCode;
+        }
+        if (exception is LiveMarketDataException liveMarketDataException)
+        {
+            problem.Extensions["code"] = liveMarketDataException.ErrorCode;
         }
 
         await httpContext.Response.WriteAsJsonAsync(

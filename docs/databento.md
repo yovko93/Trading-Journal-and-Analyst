@@ -1,6 +1,6 @@
-# Databento Historical adapter
+# Databento adapters
 
-Databento is the first historical provider implementation behind `IHistoricalMarketDataProvider`. It is isolated in Infrastructure and disabled by default. The rest of TradingCoach consumes provider-neutral definitions and bars.
+Databento provides the historical HTTP adapter behind `IHistoricalMarketDataProvider` and the optional coordinated Raw TCP live adapter behind `ILiveRawMarketDataClient`. Both are isolated in Infrastructure and disabled by default. The rest of TradingCoach consumes provider-neutral definitions, events, and canonical bars.
 
 ## Configuration
 
@@ -52,7 +52,7 @@ Cancellation and request timeouts flow through the streaming response. HTTP 408,
 
 Catalog synchronization ignores spreads/options and accepts outright futures for the NQ/ES/YM roots. A changed definition updates the canonical contract and closes/creates an effective provider-identity interval. Backfill rejects returned bars that cannot be attached to a known matching dated contract.
 
-When disabled, catalog/backfill/repair requests fail with `MARKET_DATA_PROVIDER_DISABLED`; canonical products, already stored bars, replay, diagnostics, and the synthetic fixture remain available. This milestone implements Historical HTTP only. A future live-data milestone may add a separate Databento Raw adapter behind `ILiveMarketDataProvider`; it must not leak binary protocol concerns into the historical adapter or canonical event model.
+When historical access is disabled, catalog/backfill/repair requests fail with `MARKET_DATA_PROVIDER_DISABLED`; canonical products, already stored bars, replay, diagnostics, and the synthetic fixture remain available. Live ingestion has a separate `MarketData:Live:Enabled` switch and Raw configuration. See [live-market-data.md](live-market-data.md) for authentication, DBN v3 scope, replay recovery, diagnostics, security, and its independently gated smoke test.
 
 ## Tests and optional live smoke test
 

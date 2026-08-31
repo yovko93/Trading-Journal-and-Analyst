@@ -276,7 +276,7 @@ public sealed class IctAnalysisService(
                 previousContract = value.FuturesContract.Symbol; return result;
             }).ToArray();
             var all = new List<IctAnalysisBar>(baseBars);
-            foreach (var timeframe in new[] { MarketTimeframe.FiveMinutes, MarketTimeframe.FifteenMinutes,
+            foreach (var timeframe in new[] { MarketTimeframe.TwoMinutes, MarketTimeframe.FiveMinutes, MarketTimeframe.FifteenMinutes,
                          MarketTimeframe.OneHour, MarketTimeframe.FourHours })
                 all.AddRange(Aggregate(baseBars, timeframe));
             all.AddRange(AggregateTradingDays(baseBars)); all.AddRange(AggregateTradingWeeks(baseBars));

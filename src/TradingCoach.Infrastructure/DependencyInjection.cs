@@ -27,12 +27,13 @@ public static class DependencyInjection
         services.AddSingleton<IFuturesContractSpecificationProvider, FuturesContractSpecificationProvider>();
         services.AddSingleton<IBrokerTradeFileParser, TradovateCsvTradeFileParser>();
         services.AddSingleton<IBrokerTradeFileParser, TopstepCsvTradeFileParser>();
-        services.AddDbContext<TradingCoachDbContext>(options =>
+        services.AddDbContextFactory<TradingCoachDbContext>(options =>
             options
                 .UseNpgsql(connectionString)
                 .UseSnakeCaseNamingConvention());
         services.AddScoped<ITradingCoachDbContext>(provider =>
             provider.GetRequiredService<TradingCoachDbContext>());
+        services.AddScoped<ILiveMarketDataStore, LiveMarketDataStore>();
         var aiSettings = WeeklyReviewAiSettingsFactory.Create(configuration);
         services.AddSingleton(aiSettings);
         services.AddSingleton<IWeeklyReviewAiPromptCatalog>(
@@ -51,6 +52,11 @@ public static class DependencyInjection
         services.AddSingleton(marketData.Provider);
         services.AddHttpClient("DatabentoHistorical", client => client.BaseAddress = marketData.Provider.BaseUrl);
         services.AddSingleton<IHistoricalMarketDataProvider, DatabentoHistoricalMarketDataProvider>();
+        var liveMarketData = DatabentoLiveSettingsFactory.Create(configuration);
+        services.AddSingleton(liveMarketData.Runtime);
+        services.AddSingleton(liveMarketData.Provider);
+        services.AddSingleton<IDatabentoRawAuthenticator, DatabentoRawAuthenticator>();
+        services.AddSingleton<ILiveRawMarketDataClient, DatabentoRawLiveClient>();
         services.AddSingleton(IctEngineSettingsFactory.Create(configuration));
 
         return services;

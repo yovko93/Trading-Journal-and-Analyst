@@ -36,8 +36,9 @@ Implemented:
 - a versioned `ict-v1` NQ/ES/YM engine for strict swings, reference liquidity, sweeps, displacement, FVG/IFVG, BOS/MSS, CISD, order blocks, breakers, dealing ranges, premium/discount, OTE, and relative SMT
 - durable ICT analysis leases, input hashes, source-bar evidence, lifecycle timestamps, warnings, scenario factors/objectives/outcomes, staleness after bar revisions, replay parity, and owner-scoped APIs
 - interactive ICT overlays, scenario cards, timestamp context, and a browsable model library in the Blazor application
+- a disabled-by-default coordinated Databento Raw TCP/DBN v3 pipeline for NQ/ES/YM trades, event-time 1m candles, replay recovery, leader failover, freshness/latency diagnostics, 2m support, and incremental deterministic ICT context
 
-Live market-data ingestion, broker APIs, screenshots, tool calling, push/SMS/chat notifications, and automatic execution remain intentionally out of scope. ICT output is deterministic historical research context, not financial advice or an execution signal.
+Broker APIs, screenshots, tool calling, push/SMS/chat notifications, live alerts, and automatic execution remain intentionally out of scope. ICT output is deterministic research context, not financial advice or an execution signal.
 
 ## Architecture
 
@@ -56,7 +57,7 @@ Web/API/Worker -> Infrastructure -> Application -> Domain
 - `TradingCoach.Web`: separate interactive Blazor server app that calls the API
 - `TradingCoach.Worker`: cancellation-aware scheduler plus durable scheduled-job and weekly AI queue processors
 
-See [docs/architecture.md](docs/architecture.md), [docs/market-data.md](docs/market-data.md), [docs/ict-engine.md](docs/ict-engine.md), [docs/ict-scenarios.md](docs/ict-scenarios.md), [docs/databento.md](docs/databento.md), [docs/market-data-licensing.md](docs/market-data-licensing.md), [docs/weekly-automation.md](docs/weekly-automation.md), [docs/notifications.md](docs/notifications.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
+See [docs/architecture.md](docs/architecture.md), [docs/market-data.md](docs/market-data.md), [docs/live-market-data.md](docs/live-market-data.md), [docs/ict-engine.md](docs/ict-engine.md), [docs/ict-scenarios.md](docs/ict-scenarios.md), [docs/databento.md](docs/databento.md), [docs/market-data-licensing.md](docs/market-data-licensing.md), [docs/weekly-automation.md](docs/weekly-automation.md), [docs/notifications.md](docs/notifications.md), [docs/weekly-ai-review.md](docs/weekly-ai-review.md), [docs/trade-classification.md](docs/trade-classification.md), [docs/tradovate-import.md](docs/tradovate-import.md), [docs/topstep-import.md](docs/topstep-import.md), and [docs/weekly-statistics.md](docs/weekly-statistics.md).
 
 ## Prerequisites
 
@@ -90,6 +91,8 @@ The migrations are:
 6. `AddWeeklyAutomationAndNotifications`
 7. `AddMarketDataFoundation`
 8. `AddDeterministicIctEngine`
+9. `AddIctAiMarketAnalyst`
+10. `AddLiveMarketDataPipeline`
 
 The second migration adds Identity foreign keys to existing ownership fields. To preserve milestone-one rows, it creates locked placeholder Identity principals for any legacy synthetic owner IDs before adding the constraints. These placeholders have no username, email, or password and cannot log in; existing rows remain intact but inaccessible until a future explicit ownership-reassignment workflow. No database reset is required.
 
@@ -128,7 +131,11 @@ Invoke-RestMethod -Method Post -Uri "$api/api/market-data/backfills" `
     -Headers $headers -ContentType "application/json" -Body $request
 ```
 
-NQ, ES, and YM are the enabled products. The model supports 1s, 1m, 5m, 15m, 1h, 4h, 1d, and 1w; 1m is the canonical intraday store and 5m/15m/1h/4h are derived. Open `/market-analysis` for contract-aware unadjusted candles and roll markers, or `/settings/market-data` for provider/catalog/coverage/ingestion/gap diagnostics and operational actions.
+NQ, ES, and YM are the enabled products. The model supports 1s, 1m, 2m, 5m, 15m, 1h, 4h, 1d, and 1w; 1m is the canonical intraday store and 2m/5m/15m/1h/4h are derived. Open `/market-analysis` for contract-aware unadjusted candles and roll markers, or `/settings/market-data` for provider/catalog/coverage/ingestion/gap diagnostics and operational actions.
+
+### Optional live market data
+
+The coordinated Databento Raw pipeline is also off by default. Set `MarketData__Live__Enabled=true` for the Worker and supply `DATABENTO_API_KEY` through a secret store, then restart the Worker. Use **Market Analysis → Live** for finalized/partial candles and deterministic ICT context, and `/settings/market-data/live` for sessions, cursors, freshness, latency, throughput, recovery, and leader status. Full setup, behavior, API endpoints, replay semantics, and the opt-in provider smoke test are documented in [docs/live-market-data.md](docs/live-market-data.md).
 
 ### Run deterministic ICT analysis
 
@@ -553,9 +560,11 @@ $env:DOCKER_API_VERSION = "1.43" # only for older Docker Engine versions
 dotnet test TradingCoach.sln --configuration Release --no-build --no-restore
 ```
 
-The suite contains 393 tests: 50 domain, 278 application/parser/calculation/provider-contract, and 65 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI.
+The suite contains 424 tests: 50 domain, 304 application/parser/calculation/provider-contract, and 70 real PostgreSQL/API integration tests. Integration tests use PostgreSQL Testcontainers, not EF Core InMemory. Normal tests use deterministic fakes and never call OpenAI or Databento.
 
 An optional minimal live-provider smoke test is gated by both `OPENAI_API_KEY` and `OPENAI_LIVE_SMOKE_TEST=true`; see [docs/weekly-ai-review.md](docs/weekly-ai-review.md). It sends synthetic data only and is inert during ordinary test execution.
+
+The Databento Raw smoke test is independently gated by `DATABENTO_API_KEY` and `DATABENTO_LIVE_SMOKE_TEST=true`; see [docs/live-market-data.md](docs/live-market-data.md). It is inert during ordinary test execution.
 
 ## Historical ICT AI market analyst
 
@@ -581,11 +590,11 @@ Local verification uses the synthetic fixture and fake market-AI provider; autom
 - drawdown percentage is null until a trustworthy pre-week balance baseline exists
 - development email delivery is logging-only; production needs an explicit provider implementation and deployment secrets
 - a single current approved price per model is configured; historical provider price-table ingestion is intentionally absent
-- no screenshot analysis, live market feed/signals, provider tools, billing, alerts, or automatic execution
+- live ingestion is limited to Databento Raw DBN v3 trades for coordinated NQ/ES/YM; there is no order-book feed, synthesized empty candle, alert, or automatic execution
 - no hard cancellation of an already-running provider call from the UI; application shutdown cancellation is supported and an expired lease is recoverable
 - AI cost is only an estimate and remains unavailable until pricing is explicitly configured
 - no execution-projection reconciliation; financially significant instrument corrections are rejected
 
 ## Recommended next milestone
 
-Add the coordinated live NQ/ES/YM ingestion and candle-finalization boundary without changing deterministic ICT rules or enabling autonomous execution. Keep external AI dispatch behind explicit licensing approval, introduce observable live-data freshness/clock-skew controls, and only then consider opt-in analysis notifications.
+Add production-grade telemetry/retention policies and explicit operator controls for reconciliation, then consider opt-in analysis notifications. Keep market-data licensing approval explicit and keep notifications entirely separate from order execution.

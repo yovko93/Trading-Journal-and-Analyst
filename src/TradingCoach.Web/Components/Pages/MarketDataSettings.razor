@@ -20,7 +20,7 @@
 <section class="panel"><h2>Operations</h2><div class="form-grid">
     <label>Product<select @bind="Symbol"><option>NQ</option><option>ES</option><option>YM</option></select></label>
     <label>From UTC<input type="datetime-local" @bind="FromLocal" /></label><label>To UTC<input type="datetime-local" @bind="ToLocal" /></label>
-    <label>Timeframe<select @bind="BackfillTimeframe"><option value="@MarketTimeframe.OneMinute">1m</option><option value="@MarketTimeframe.OneDay">1d</option></select></label>
+    <label>Timeframe<select @bind="BackfillTimeframe"><option value="@MarketTimeframe.OneMinute">1m</option><option value="@MarketTimeframe.TwoMinutes">2m</option><option value="@MarketTimeframe.OneDay">1d</option></select></label>
 </div><div class="button-row"><button class="primary" @onclick="BackfillAsync">Request historical backfill</button>
 <button class="secondary" @onclick="SyncAsync">Refresh contract catalog</button><button class="secondary" @onclick="SyntheticAsync">Load labeled synthetic fixture</button></div>
 <p class="muted">Provider and synthetic operations are durable Worker jobs. The synthetic action is disabled by server configuration unless explicitly enabled.</p></section>

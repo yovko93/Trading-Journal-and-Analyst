@@ -1,0 +1,65 @@
+@page "/settings/market-data/live"
+@attribute [Authorize]
+@inject TradingCoachApiClient ApiClient
+
+<PageTitle>Live Market Data | TradingCoach</PageTitle>
+<div class="page-heading">
+    <div><h1>Live Market Data</h1><p class="muted">Read-only operational status for the coordinated NQ, ES, and YM feed.</p></div>
+    <button class="secondary" @onclick="LoadAsync" disabled="@Loading">@(Loading ? "Loading…" : "Refresh")</button>
+</div>
+@if (Error is not null) { <div class="alert error">@Error</div> }
+@if (Status is null && Error is null) { <section class="panel"><p class="muted">Loading live diagnostics…</p></section> }
+@if (Status is not null)
+{
+    <section class="panel">
+        <div class="panel-title-row"><h2>Connection</h2><span class="status @StateClass(Status.ConnectionState)">@Status.ConnectionState</span></div>
+        <div class="metric-grid">
+            <div><strong>@(Status.Enabled ? "Enabled" : "Disabled")</strong><span>Configuration</span></div>
+            <div><strong>@Status.Provider</strong><span>Provider</span></div>
+            <div><strong>@Status.Dataset</strong><span>Dataset</span></div>
+            <div><strong>@(Status.LeaderInstanceId ?? "No active leader")</strong><span>Worker leader</span></div>
+            <div><strong>@Status.RecoveryMode</strong><span>Recovery</span></div>
+            <div><strong>@Status.UnresolvedGapCount</strong><span>Unresolved gaps</span></div>
+        </div>
+        <p class="muted">The API key is loaded only by the Worker from configuration or <code>DATABENTO_API_KEY</code>; it is never returned by this API.</p>
+    </section>
+
+    <section class="panel">
+        <div class="panel-title-row"><h2>Instrument freshness</h2><span class="status">@Status.Throughput.RecordsPerSecond.ToString("0.##") records/s</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Root</th><th>Contract</th><th>Freshness</th><th>Last event</th><th>Last bar</th><th>Event p95</th><th>Gateway p95</th><th>SMT</th><th>Cursor</th></tr></thead><tbody>
+        @foreach (var item in Status.Instruments)
+        {
+            <tr><td><strong>@item.RootSymbol</strong></td><td>@(item.ContractSymbol ?? "—")</td>
+                <td><span class="status @FreshnessClass(item.Freshness.Status)">@item.Freshness.Status</span><br /><small>@item.Freshness.Reason</small></td>
+                <td>@(item.Freshness.LastProviderEventUtc?.ToString("u") ?? "—")</td><td>@(item.Freshness.LastFinalizedBarUtc?.ToString("u") ?? "—")</td>
+                <td>@Milliseconds(item.EventToLocal.P95Ms)</td><td>@Milliseconds(item.GatewayToLocal.P95Ms)</td>
+                <td>@(item.IsSmtReady ? "Ready" : "Suppressed")</td><td><code>@(item.CursorTimestampNanoseconds?.ToString() ?? "—")</code></td></tr>
+        }
+        </tbody></table></div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-title-row"><h2>Recent sessions</h2><span class="muted">Durable audit; no raw provider payloads</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Started</th><th>State</th><th>Provider session</th><th>Reconnects</th><th>Recovery</th><th>Received</th><th>Accepted</th><th>Deduped</th><th>Rejected</th><th>Error</th></tr></thead><tbody>
+        @foreach (var session in Status.RecentSessions)
+        { <tr><td>@session.StartedAt.ToString("u")</td><td>@session.State</td><td>@(session.ProviderSessionId ?? "—")</td><td>@session.ReconnectCount</td><td>@session.RecoveryCount</td><td>@session.RecordsReceived</td><td>@session.RecordsAccepted</td><td>@session.RecordsDeduplicated</td><td>@session.RecordsRejected</td><td>@(session.ErrorCode ?? "—")</td></tr> }
+        </tbody></table></div>
+    </section>
+
+    <section class="panel"><h2>Operational boundaries</h2><p class="muted">Live ingestion is technical infrastructure only. It does not place orders, dispatch AI analyses, generate notifications, or imply exchange display/redistribution rights. Provider cost is shown only when an authoritative estimate is available.</p></section>
+}
+
+@code {
+    private LiveMarketDataStatusResponse? Status; private bool Loading; private string? Error;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        Loading = true; Error = null;
+        try { Status = await ApiClient.GetLiveMarketDataStatusAsync(); }
+        catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; }
+        finally { Loading = false; }
+    }
+    private static string StateClass(string state) => state is "Live" ? "success" : state is "Recovering" or "Connecting" or "Authenticating" or "Subscribing" or "Reconnecting" ? "processing" : state is "Disabled" or "Stopped" ? "warning" : "error";
+    private static string FreshnessClass(string state) => state is "Live" ? "success" : state is "Delayed" or "Recovering" or "MarketClosed" ? "warning" : "error";
+    private static string Milliseconds(decimal? value) => value is null ? "—" : $"{value:0.###} ms";
+}

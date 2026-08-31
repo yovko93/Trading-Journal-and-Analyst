@@ -1,11 +1,12 @@
 @page "/market-analysis"
 @attribute [Authorize]
 @inject TradingCoachApiClient ApiClient
+@implements IAsyncDisposable
 
 <PageTitle>Market Analysis | TradingCoach</PageTitle>
 
 <div class="page-heading">
-    <div><h1>Market Analysis</h1><p class="muted">Historical / Replay analysis over persisted, unadjusted futures bars.</p></div>
+    <div><h1>Market Analysis</h1><p class="muted">@(Mode == "Live" ? "Live monitoring over finalized canonical bars; partial candles are diagnostic only." : "Historical / Replay analysis over persisted, unadjusted futures bars.")</p></div>
     <button class="secondary" @onclick="LoadAsync" disabled="@Loading">@(Loading ? "Loading…" : "Refresh")</button>
 </div>
 
@@ -17,6 +18,7 @@
 
 <section class="panel market-toolbar">
     <div class="form-grid">
+        <label>Mode<select @bind="Mode" @bind:after="ModeChangedAsync"><option>Historical / Replay</option><option>Live</option></select></label>
         <label>Product<select @bind="RootSymbol" @bind:after="ProductChangedAsync">
             @foreach (var product in Products) { <option value="@product.RootSymbol">@product.RootSymbol — @product.Name</option> }
         </select></label>
@@ -26,9 +28,9 @@
             @foreach (var contract in Contracts) { <option value="@contract.Symbol">@contract.Symbol (explicit)</option> }
         </select></label>
         <label>Timeframe<select @bind="Timeframe" @bind:after="LoadBarsAsync">
-            <option value="@MarketTimeframe.OneMinute">1m</option><option value="@MarketTimeframe.FiveMinutes">5m</option>
-            <option value="@MarketTimeframe.FifteenMinutes">15m</option><option value="@MarketTimeframe.OneHour">1h</option>
-            <option value="@MarketTimeframe.FourHours">4h</option><option value="@MarketTimeframe.OneDay">1d</option>
+            <option value="@MarketTimeframe.OneMinute">1m</option><option value="@MarketTimeframe.TwoMinutes">2m</option><option value="@MarketTimeframe.FiveMinutes">5m</option>
+            <option value="@MarketTimeframe.FifteenMinutes">15m</option>
+            @if (Mode != "Live") { <option value="@MarketTimeframe.OneHour">1h</option><option value="@MarketTimeframe.FourHours">4h</option><option value="@MarketTimeframe.OneDay">1d</option> }
         </select></label>
         <label>Roll rule<select @bind="RollRule" @bind:after="LoadAsync">
             <option value="@FuturesRollRule.Volume">Volume</option><option value="@FuturesRollRule.Calendar">Calendar</option>
@@ -36,7 +38,7 @@
         </select></label>
     </div>
     <div class="toolbar-actions">
-        <button @onclick="RunAnalysisAsync" disabled="@(Loading || Bars.Count == 0)">Run ICT analysis</button>
+        @if (Mode != "Live") { <button @onclick="RunAnalysisAsync" disabled="@(Loading || Bars.Count == 0)">Run ICT analysis</button> }
         @if (Analysis is not null)
         {
             <span class="status @Analysis.Status.ToString().ToLowerInvariant()">@Analysis.Status · @Analysis.FeatureCount features · @Analysis.WarningCount warnings</span>
@@ -44,6 +46,31 @@
         }
     </div>
 </section>
+
+@if (Mode == "Live" && LiveStatus is not null)
+{
+    <section class="panel">
+        <div class="panel-title-row"><h2>Live feed</h2><span class="status @(LiveStatus.ConnectionState == "Live" ? "success" : "warning")">@LiveStatus.ConnectionState</span></div>
+        <div class="metric-grid">
+            <div><strong>@(LiveStatus.LeaderInstanceId ?? "No leader")</strong><span>Worker leader</span></div>
+            <div><strong>@(LiveStatus.Session?.Id.ToString("D") ?? "No session")</strong><span>Session ID</span></div>
+            <div><strong>@LiveStatus.RecoveryMode</strong><span>Recovery</span></div>
+            <div><strong>@LiveStatus.Throughput.RecordsPerSecond.ToString("0.##")/s</strong><span>Throughput</span></div>
+            <div><strong>@(LiveStatus.Instruments.FirstOrDefault(value => value.RootSymbol == RootSymbol)?.Freshness.Status ?? "Unavailable")</strong><span>@RootSymbol freshness</span></div>
+            <div><strong>@(LiveContext?.IsSmtReady == true ? "Ready" : "Suppressed")</strong><span>Cross-market SMT</span></div>
+            <div><strong>@LiveStatus.UnresolvedGapCount</strong><span>Unresolved gaps</span></div>
+        </div>
+        @if (LivePartialBars.FirstOrDefault() is { } partial)
+        {
+            <p class="muted"><strong>Current partial candle:</strong> @partial.ContractSymbol ·
+                @partial.OpenTimeUtc.ToString("HH:mm:ss") UTC · O @partial.Open H @partial.High
+                L @partial.Low C @partial.Close · V @partial.Volume · @partial.TradeCount trades.
+                It is diagnostic and is not used by ICT until finalized.</p>
+        }
+        @if (LiveContext?.Warnings.Count > 0) { <div class="alert warning">@string.Join(" · ", LiveContext.Warnings)</div> }
+        <p class="muted"><a href="/settings/market-data/live">Open live diagnostics</a>. Live mode never triggers an AI analysis or trading action.</p>
+    </section>
+}
 
 @if (Analysis?.Warnings.Count > 0)
 {
@@ -242,6 +269,10 @@
     private IReadOnlyList<MarketBarResponse> Bars = []; private IReadOnlyList<IctFeatureResponse> Features = [];
     private IReadOnlyList<IctScenarioResponse> Scenarios = []; private CurrentContractResponse? Current;
     private IctAnalysisRunResponse? Analysis; private IctMarketContextResponse? Context;
+    private LiveMarketDataStatusResponse? LiveStatus; private LiveIctContextResponse? LiveContext;
+    private IReadOnlyList<LivePartialBarResponse> LivePartialBars = [];
+    private string Mode = "Historical / Replay"; private CancellationTokenSource? LivePollingCancellation;
+    private Task? LivePollingTask;
     private string RootSymbol = "NQ"; private string SeriesSymbol = "NQ"; private DateOnly SelectedDate = DateOnly.FromDateTime(DateTime.UtcNow);
     private MarketTimeframe Timeframe = MarketTimeframe.FiveMinutes; private FuturesRollRule RollRule = FuturesRollRule.Volume;
     private bool Loading; private string? Error; private bool ShowSwings = true; private bool ShowDayLevels = true;
@@ -262,18 +293,87 @@
     private async Task LoadAsync()
     {
         Loading = true; Error = null;
-        try { Current = await ApiClient.GetCurrentMarketDataContractAsync(RootSymbol, RollRule); await LoadBarsAsync(); }
+        try
+        {
+            if (Mode == "Live") { await LoadLiveAsync(); }
+            else { Current = await ApiClient.GetCurrentMarketDataContractAsync(RootSymbol, RollRule); await LoadBarsAsync(); }
+        }
         catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; Bars = []; }
         finally { Loading = false; }
     }
     private async Task LoadBarsAsync()
     {
         AiPreview = null;
+        if (Mode == "Live") { await LoadLiveAsync(); return; }
         var (from, to) = TradingRange; Bars = await ApiClient.GetMarketBarsAsync(SeriesSymbol, from, to, Timeframe, RollRule, 5000);
         Context = null;
         if (Analysis is not null && Analysis.Status is IctAnalysisRunStatus.Completed or IctAnalysisRunStatus.CompletedWithWarnings)
             await LoadAnalysisResultsAsync();
     }
+
+    private async Task ModeChangedAsync()
+    {
+        LivePollingCancellation?.Cancel();
+        LivePollingCancellation?.Dispose();
+        LivePollingCancellation = null; LivePollingTask = null;
+        Analysis = null; Context = null; Features = []; Scenarios = [];
+        if (Mode == "Live")
+        {
+            SeriesSymbol = RootSymbol;
+            if (Timeframe is not (MarketTimeframe.OneMinute or MarketTimeframe.TwoMinutes
+                or MarketTimeframe.FiveMinutes or MarketTimeframe.FifteenMinutes))
+                Timeframe = MarketTimeframe.FiveMinutes;
+            await LoadAsync();
+            LivePollingCancellation = new();
+            LivePollingTask = PollLiveAsync(LivePollingCancellation.Token);
+        }
+        else await LoadAsync();
+    }
+
+    private async Task LoadLiveAsync()
+    {
+        LiveStatus = await ApiClient.GetLiveMarketDataStatusAsync();
+        Bars = await ApiClient.GetLiveMarketBarsAsync(RootSymbol, Timeframe, 300);
+        LivePartialBars = await ApiClient.GetLivePartialBarsAsync(RootSymbol);
+        Current = null; Context = null;
+        if (!LiveStatus.Enabled) { LiveContext = null; Features = []; Scenarios = []; return; }
+        LiveContext = await ApiClient.GetLiveIctContextAsync();
+        var instrument = LiveContext.Instruments.FirstOrDefault(value => value.RootSymbol == RootSymbol);
+        Features = instrument?.Features.Select(MapLiveFeature).ToArray() ?? [];
+        Scenarios = instrument?.Scenarios.Select(MapLiveScenario).ToArray() ?? [];
+    }
+
+    private async Task PollLiveAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+                await InvokeAsync(async () => { try { await LoadLiveAsync(); StateHasChanged(); }
+                    catch (Exception exception) when (exception is TradingCoachApiException or HttpRequestException) { Error = exception.Message; } });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private static IctFeatureResponse MapLiveFeature(LiveIctFeatureResponse value) => new(
+        Guid.Empty, Guid.Empty, value.RootSymbol, value.ContractSymbol, value.FeatureType,
+        value.Timeframe, value.Direction, value.DetectedAtUtc, value.ConfirmedAtUtc,
+        value.InvalidatedAtUtc, value.Price, value.PriceLow, value.PriceHigh, value.State,
+        value.Strength, value.AlgorithmCode, value.AlgorithmVersion, "{}", [], [], []);
+
+    private static IctScenarioResponse MapLiveScenario(LiveIctScenarioResponse value) => new(
+        Guid.Empty, Guid.Empty, value.RootSymbol, value.EvaluatedAtUtc, value.Type,
+        value.Direction, value.Score, value.EntryZoneLow, value.EntryZoneHigh,
+        value.InvalidationPrice, value.State, value.RuleSetVersion, value.ModelCode,
+        value.InvalidationRuleCode, null, null, false,
+        value.Factors.Any(item => item.RuleCode.Contains("SMT", StringComparison.OrdinalIgnoreCase)
+            && item.Satisfied),
+        value.Factors.Any(item => item.RuleCode.Contains("FVG", StringComparison.OrdinalIgnoreCase)
+            && item.Satisfied),
+        value.Factors.Select(item => new IctScenarioFactorResponse(item.RuleCode, item.Weight,
+            item.Satisfied, [])).ToArray(),
+        value.Objectives.Select((item, index) => new IctScenarioObjectiveResponse(index + 1,
+            item.Price, Guid.Empty)).ToArray());
     private async Task RunAnalysisAsync()
     {
         Loading = true; Error = null;
@@ -368,7 +468,7 @@
     }
     private static DateTimeOffset Resolve(DateOnly date, TimeOnly time, TimeZoneInfo zone)
     { var local = DateTime.SpecifyKind(date.ToDateTime(time), DateTimeKind.Unspecified); while (zone.IsInvalidTime(local)) local = local.AddMinutes(1); var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local); return new DateTimeOffset(local, offset).ToUniversalTime(); }
-    private string TimeframeLabel => Timeframe switch { MarketTimeframe.OneMinute => "1m", MarketTimeframe.FiveMinutes => "5m", MarketTimeframe.FifteenMinutes => "15m", MarketTimeframe.OneHour => "1h", MarketTimeframe.FourHours => "4h", MarketTimeframe.OneDay => "1d", _ => Timeframe.ToString() };
+    private string TimeframeLabel => Timeframe switch { MarketTimeframe.OneMinute => "1m", MarketTimeframe.TwoMinutes => "2m", MarketTimeframe.FiveMinutes => "5m", MarketTimeframe.FifteenMinutes => "15m", MarketTimeframe.OneHour => "1h", MarketTimeframe.FourHours => "4h", MarketTimeframe.OneDay => "1d", _ => Timeframe.ToString() };
     private int DistinctContracts => Bars.Select(value => value.ContractSymbol).Distinct().Count();
     private decimal MinimumPrice => Bars.Count == 0 ? 0 : Math.Min(Bars.Min(value => value.Low), VisibleFeatures.Where(value => value.PriceLow is not null).Select(value => value.PriceLow!.Value).DefaultIfEmpty(Bars.Min(value => value.Low)).Min());
     private decimal MaximumPrice => Bars.Count == 0 ? 1 : Math.Max(Bars.Max(value => value.High), VisibleFeatures.Where(value => value.PriceHigh is not null).Select(value => value.PriceHigh!.Value).DefaultIfEmpty(Bars.Max(value => value.High)).Max());
@@ -387,6 +487,13 @@
     private static string Css(IctFeatureResponse value) => $"{value.FeatureType.ToString().ToLowerInvariant()} {value.Direction.ToString().ToLowerInvariant()}";
     private static string Short(IctFeatureType type) => type switch { IctFeatureType.BreakOfStructure => "BOS", IctFeatureType.MarketStructureShift => "MSS", IctFeatureType.ChangeInStateOfDelivery => "CISD", IctFeatureType.SmtDivergence => "SMT", _ => "SWP" };
     private static string Price(decimal? value) => value?.ToString("0.##") ?? "—"; private static string PriceRange(decimal? low, decimal? high) => low is null || high is null ? "—" : $"{low:0.##}–{high:0.##}";
+    public async ValueTask DisposeAsync()
+    {
+        if (LivePollingCancellation is null) return;
+        await LivePollingCancellation.CancelAsync();
+        if (LivePollingTask is not null) await LivePollingTask;
+        LivePollingCancellation.Dispose();
+    }
     private sealed record CandleGeometry(decimal X, decimal HighY, decimal LowY, decimal BodyY, decimal BodyHeight, decimal Width, bool Up, bool Roll, string Tooltip);
     private sealed record LevelGeometry(decimal X1, decimal Y, string Label, string ClassName, string Tooltip);
     private sealed record ZoneGeometry(decimal X, decimal Y, decimal Width, decimal Height, string ClassName, string Tooltip);

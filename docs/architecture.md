@@ -111,7 +111,7 @@ Executions remain authoritative. Average entry and exit are weighted response va
 - trade list queries include executions in a split query, filter/page in PostgreSQL, and calculate DTO statistics without N+1 calls
 - row and trade page sizes are bounded to 100
 
-The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, `AddTradeClassificationAndAudit`, `AddWeeklyAiReviewAgent`, `AddWeeklyAutomationAndNotifications`, `AddMarketDataFoundation`, and `AddDeterministicIctEngine`.
+The migrations are `InitialTradingJournalSchema`, `AddIdentityAndBrokerImportWorkflow`, `AddWeeklyStatisticsEngine`, `AddTradeClassificationAndAudit`, `AddWeeklyAiReviewAgent`, `AddWeeklyAutomationAndNotifications`, `AddMarketDataFoundation`, `AddDeterministicIctEngine`, `AddIctAiMarketAnalyst`, and `AddLiveMarketDataPipeline`.
 
 ## Trade-classification aggregate and integrity boundary
 
@@ -308,7 +308,7 @@ No-look-ahead is a timestamp boundary, not a UI convention. Right-confirmed swin
 
 Market data is global, while analysis runs and all result endpoints are owner-scoped. A completed hash is reused only for the same owner. Canonical source revisions retain the old result but mark overlapping runs stale; the next calculation gets a different market-data and analysis hash.
 
-The future live-data boundary is the existing provider-neutral event stream: a coordinated live NQ/ES/YM source can feed the replay state without changing detector rules. This milestone does not publish alerts or execute trades. The future AI boundary is downstream of persisted features/evidence only. An AI system may explain deterministic output, but it must not manufacture, mutate, or become authoritative for features, scenario scores, or historical outcomes.
+The coordinated live NQ/ES/YM source now feeds the same canonical-bar and deterministic detection boundary without changing detector rules. It does not publish alerts or execute trades. AI remains downstream of persisted features/evidence only and cannot manufacture, mutate, or become authoritative for features, scenario scores, or historical outcomes.
 
 See [ict-engine.md](ict-engine.md) for exact `ict-v1` definitions and [ict-scenarios.md](ict-scenarios.md) for model/scoring rules.
 
@@ -331,4 +331,10 @@ Application owns source resolution, as-of state reconstruction, canonical input,
 
 The input builder removes later feature transitions and all scenario outcome/performance fields. It selects only `Watching`, `Eligible`, and `Triggered` scenarios as they existed at the timestamp. The validator prevents a `Watching` scenario from becoming actionable and performs exact decimal comparison for entries, invalidations, objectives, and liquidity draws. Bar revisions and deterministic recalculation propagate staleness through normalized source-run links without deleting research history.
 
-External dispatch has a separate market-data licensing attestation in addition to the feature switch. Preview stays local. There is no automatic daily scheduler or live-data loop; a future coordinated live provider can terminate at the same canonical-bar/ICT boundary without moving detection into AI. See [ict-ai-market-analysis.md](ict-ai-market-analysis.md).
+External dispatch has a separate market-data licensing attestation in addition to the feature switch. Preview stays local. The live-data loop terminates at the same canonical-bar/ICT boundary and never invokes AI automatically. See [ict-ai-market-analysis.md](ict-ai-market-analysis.md).
+
+## Coordinated live market-data boundary
+
+The Worker owns one optional PostgreSQL-leased Databento Raw connection for the coordinated `NQ.FUT`, `ES.FUT`, and `YM.FUT` parent subscription. Infrastructure owns TCP, CRAM, bounded DBN v3 decoding, and provider configuration. Application owns backpressure, mapping, event-time ordering, replay deduplication, recovery, trade candles, freshness/latency, persistence orchestration, and bounded ICT refresh. Domain owns live sessions, cursors, leases, diagnostics, and revision invariants. API/Web expose authenticated read-only monitoring.
+
+Canonical one-minute persistence is shared with historical backfill. Live corrections create the same revision history and staleness propagation; derived 2m/5m/15m/1h views and ICT use the same deterministic services. A durable cursor advances only after bar persistence. Recent reconnects use Raw intraday replay; aged-out cursors use the historical adapter. See [live-market-data.md](live-market-data.md).

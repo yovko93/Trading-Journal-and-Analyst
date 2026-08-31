@@ -10,6 +10,7 @@ public sealed partial class TradingCoachBackgroundWorker(
     IctMarketAiRuntimeSettings marketAiSettings,
     AutomationRuntimeSettings automationSettings,
     MarketDataRuntimeSettings marketDataSettings,
+    LiveMarketDataRuntimeSettings liveMarketDataSettings,
     IctEngineConfiguration ictSettings,
     ILogger<TradingCoachBackgroundWorker> logger) : BackgroundService
 {
@@ -23,7 +24,7 @@ public sealed partial class TradingCoachBackgroundWorker(
             await Task.WhenAll(SchedulerLoopAsync(stoppingToken),
                 ScheduledJobLoopAsync(stoppingToken), AiLoopAsync(stoppingToken),
                 MarketDataLoopAsync(stoppingToken), IctAnalysisLoopAsync(stoppingToken),
-                MarketAiLoopAsync(stoppingToken));
+                MarketAiLoopAsync(stoppingToken), LiveMarketDataLoopAsync(stoppingToken));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
         finally { LogStopped(logger, _workerId); }
@@ -136,6 +137,24 @@ public sealed partial class TradingCoachBackgroundWorker(
         }
     }
 
+    private async Task LiveMarketDataLoopAsync(CancellationToken token)
+    {
+        if (!liveMarketDataSettings.Enabled) { await WaitUntilCancelledAsync(token); return; }
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<ILiveMarketDataPipeline>()
+                    .RunAsync(_workerId, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+            catch (Exception exception) { LogLiveMarketDataFailure(logger, exception); }
+            if (!token.IsCancellationRequested)
+                await Task.Delay(liveMarketDataSettings.StandbyPollInterval, token);
+        }
+    }
+
     private static async Task WaitUntilCancelledAsync(CancellationToken token)
     {
         try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
@@ -162,4 +181,7 @@ public sealed partial class TradingCoachBackgroundWorker(
     [LoggerMessage(EventId = 9, Level = LogLevel.Error,
         Message = "ICT market AI queue iteration failed; market evidence was not logged.")]
     private static partial void LogMarketAiFailure(ILogger logger, Exception exception);
+    [LoggerMessage(EventId = 10, Level = LogLevel.Error,
+        Message = "Live market-data worker iteration failed; credentials and raw provider content were not logged.")]
+    private static partial void LogLiveMarketDataFailure(ILogger logger, Exception exception);
 }

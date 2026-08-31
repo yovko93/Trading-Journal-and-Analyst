@@ -85,6 +85,10 @@ public sealed class TradingCoachDbContext(DbContextOptions<TradingCoachDbContext
     public DbSet<IctAnalysisWarning> IctAnalysisWarnings => Set<IctAnalysisWarning>();
     public DbSet<IctMarketAiAnalysis> IctMarketAiAnalyses => Set<IctMarketAiAnalysis>();
     public DbSet<IctMarketAiAnalysisIctRun> IctMarketAiAnalysisIctRuns => Set<IctMarketAiAnalysisIctRun>();
+    public DbSet<LiveMarketDataCursor> LiveMarketDataCursors => Set<LiveMarketDataCursor>();
+    public DbSet<LiveMarketDataSession> LiveMarketDataSessions => Set<LiveMarketDataSession>();
+    public DbSet<LiveMarketDataLease> LiveMarketDataLeases => Set<LiveMarketDataLease>();
+    public DbSet<LiveMarketDataDiagnosticSnapshot> LiveMarketDataDiagnosticSnapshots => Set<LiveMarketDataDiagnosticSnapshot>();
 
     public void AddTradingAccount(TradingAccount account) => TradingAccounts.Add(account);
 

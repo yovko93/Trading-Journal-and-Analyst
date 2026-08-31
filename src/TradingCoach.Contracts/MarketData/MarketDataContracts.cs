@@ -2,13 +2,13 @@ using System.ComponentModel.DataAnnotations;
 
 namespace TradingCoach.Contracts.MarketData;
 
-public enum MarketTimeframe { OneSecond = 1, OneMinute = 60, FiveMinutes = 300, FifteenMinutes = 900, OneHour = 3600, FourHours = 14400, OneDay = 86400, OneWeek = 604800 }
+public enum MarketTimeframe { OneSecond = 1, OneMinute = 60, TwoMinutes = 120, FiveMinutes = 300, FifteenMinutes = 900, OneHour = 3600, FourHours = 14400, OneDay = 86400, OneWeek = 604800 }
 public enum FuturesRollRule { Calendar, Volume, OpenInterest }
 public enum FuturesContractSelection { ExplicitContract, VolumeFrontMonth, CalendarFrontMonth, ProviderContinuous }
 public enum MarketDataQualityStatus { Valid, Suspect, Invalid, Incomplete }
 public enum MarketDataJobType { SynchronizeCatalog, HistoricalBackfill, RepairGap, LoadSyntheticFixture }
 public enum MarketDataJobStatus { Pending, Running, Completed, Failed, Cancelled }
-public enum MarketDataIngestionType { ContractCatalog, HistoricalBackfill, GapRepair, SyntheticFixture }
+public enum MarketDataIngestionType { ContractCatalog, HistoricalBackfill, GapRepair, SyntheticFixture, LiveStream }
 public enum MarketDataIngestionStatus { Pending, Running, Completed, CompletedWithWarnings, Failed, Cancelled }
 public enum MarketDataGapStatus { Open, Repairing, Resolved, Ignored }
 

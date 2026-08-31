@@ -52,6 +52,13 @@ public static class DependencyInjection
         services.AddScoped<IMarketBarQueryService, MarketBarQueryService>();
         services.AddScoped<IMarketReplayService, MarketReplayService>();
         services.AddScoped<ILiveMarketDataProvider, ReplayLiveMarketDataProvider>();
+        services.AddScoped<ILiveCandleBuilder, LiveCandleBuilder>();
+        services.AddScoped<ILiveCrossMarketCoordinator, LiveCrossMarketCoordinator>();
+        services.AddScoped<ILiveRecoveryCoordinator, LiveRecoveryCoordinator>();
+        services.AddScoped<LiveMarketFreshnessCalculator>();
+        services.AddScoped<IIctIncrementalAnalysisEngine, IctIncrementalAnalysisEngine>();
+        services.AddScoped<ILiveMarketDataPipeline, LiveMarketDataPipeline>();
+        services.AddScoped<ILiveMarketDataQueryService, LiveMarketDataQueryService>();
         services.AddScoped<IMarketDataCatalogQueryService, MarketDataCatalogQueryService>();
         services.AddScoped<ISyntheticMarketDataFixtureService, SyntheticMarketDataFixtureService>();
         services.AddSingleton<IAtrCalculator, WilderAtrCalculator>();

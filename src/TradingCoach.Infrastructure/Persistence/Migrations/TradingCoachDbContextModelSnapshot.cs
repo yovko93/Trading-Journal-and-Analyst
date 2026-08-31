@@ -2095,6 +2095,359 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiveMarketDataCursor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("dataset");
+
+                    b.Property<long?>("LastSequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_sequence");
+
+                    b.Property<long>("LastTsEventNs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_ts_event_ns");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<long>("ProviderInstrumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("provider_instrument_id");
+
+                    b.Property<int>("RecordsSeenAtLastTsEvent")
+                        .HasColumnType("integer")
+                        .HasColumnName("records_seen_at_last_ts_event");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<string>("Schema")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("schema");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_live_market_data_cursors");
+
+                    b.HasIndex("RootSymbol", "UpdatedAt")
+                        .HasDatabaseName("ix_live_market_data_cursors_root_symbol_updated_at");
+
+                    b.HasIndex("Provider", "Dataset", "Schema", "ProviderInstrumentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_live_market_data_cursors_provider_dataset_schema_provider_i");
+
+                    b.ToTable("live_market_data_cursors", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_live_market_data_cursors_ordinal", "records_seen_at_last_ts_event >= 0");
+
+                            t.HasCheckConstraint("ck_live_market_data_cursors_ts", "last_ts_event_ns >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiveMarketDataDiagnosticSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at");
+
+                    b.Property<int>("ChannelDepth")
+                        .HasColumnType("integer")
+                        .HasColumnName("channel_depth");
+
+                    b.Property<string>("ConnectionState")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("connection_state");
+
+                    b.Property<string>("ContractSymbol")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("contract_symbol");
+
+                    b.Property<decimal?>("EventToLocalP50Ms")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("event_to_local_p50ms");
+
+                    b.Property<decimal?>("EventToLocalP95Ms")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("event_to_local_p95ms");
+
+                    b.Property<decimal?>("EventToLocalP99Ms")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("event_to_local_p99ms");
+
+                    b.Property<string>("FreshnessReason")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("freshness_reason");
+
+                    b.Property<string>("FreshnessStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("freshness_status");
+
+                    b.Property<decimal?>("GatewayToLocalP50Ms")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("gateway_to_local_p50ms");
+
+                    b.Property<decimal?>("GatewayToLocalP95Ms")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("gateway_to_local_p95ms");
+
+                    b.Property<decimal?>("GatewayToLocalP99Ms")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("gateway_to_local_p99ms");
+
+                    b.Property<bool>("IsSmtReady")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_smt_ready");
+
+                    b.Property<DateTimeOffset?>("LastFinalizedBarUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_finalized_bar_utc");
+
+                    b.Property<DateTimeOffset?>("LastGatewaySendUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_gateway_send_utc");
+
+                    b.Property<DateTimeOffset?>("LastLocalReceiveUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_local_receive_utc");
+
+                    b.Property<DateTimeOffset?>("LastProviderEventUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_provider_event_utc");
+
+                    b.Property<DateTimeOffset?>("LastProviderReceiveUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_provider_receive_utc");
+
+                    b.Property<long?>("ProviderInstrumentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("provider_instrument_id");
+
+                    b.Property<decimal>("RecordsPerSecond")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("records_per_second");
+
+                    b.Property<string>("RootSymbol")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("root_symbol");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("WarningsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("warnings_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_live_market_data_diagnostic_snapshots");
+
+                    b.HasIndex("RootSymbol", "CapturedAt")
+                        .HasDatabaseName("ix_live_market_data_diagnostic_snapshots_root_symbol_captured_");
+
+                    b.HasIndex("SessionId", "CapturedAt")
+                        .HasDatabaseName("ix_live_market_data_diagnostic_snapshots_session_id_captured_at");
+
+                    b.ToTable("live_market_data_diagnostic_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiveMarketDataLease", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcquiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("acquired_at");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("HeartbeatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("heartbeat_at");
+
+                    b.Property<string>("LeaseName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("lease_name");
+
+                    b.Property<string>("OwnerInstanceId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_instance_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_live_market_data_leases");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_live_market_data_leases_expires_at");
+
+                    b.HasIndex("LeaseName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_live_market_data_leases_lease_name");
+
+                    b.ToTable("live_market_data_leases", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiveMarketDataSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AuthenticatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("authenticated_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("dataset");
+
+                    b.Property<string>("DisconnectReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("disconnect_reason");
+
+                    b.Property<DateTimeOffset?>("DisconnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disconnected_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeatReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_heartbeat_received_at");
+
+                    b.Property<DateTimeOffset?>("LastRecordReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_record_received_at");
+
+                    b.Property<DateTimeOffset?>("LiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("live_at");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ProviderSessionId")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("provider_session_id");
+
+                    b.Property<int>("ReconnectCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reconnect_count");
+
+                    b.Property<long>("RecordsAccepted")
+                        .HasColumnType("bigint")
+                        .HasColumnName("records_accepted");
+
+                    b.Property<long>("RecordsDeduplicated")
+                        .HasColumnType("bigint")
+                        .HasColumnName("records_deduplicated");
+
+                    b.Property<long>("RecordsReceived")
+                        .HasColumnType("bigint")
+                        .HasColumnName("records_received");
+
+                    b.Property<long>("RecordsRejected")
+                        .HasColumnType("bigint")
+                        .HasColumnName("records_rejected");
+
+                    b.Property<int>("RecoveryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("recovery_count");
+
+                    b.Property<string>("SafeFailureReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("safe_failure_reason");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_live_market_data_sessions");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_live_market_data_sessions_started_at");
+
+                    b.HasIndex("State", "LastRecordReceivedAt")
+                        .HasDatabaseName("ix_live_market_data_sessions_state_last_record_received_at");
+
+                    b.ToTable("live_market_data_sessions", (string)null);
+                });
+
             modelBuilder.Entity("TradingCoach.Domain.Entities.MarketBar", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5431,6 +5784,18 @@ namespace TradingCoach.Infrastructure.Persistence.Migrations
                     b.Navigation("IctAnalysisRun");
 
                     b.Navigation("SourceFeature");
+                });
+
+            modelBuilder.Entity("TradingCoach.Domain.Entities.LiveMarketDataDiagnosticSnapshot", b =>
+                {
+                    b.HasOne("TradingCoach.Domain.Entities.LiveMarketDataSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_live_market_data_diagnostic_snapshots_live_market_data_sess");
+
+                    b.Navigation("Session");
                 });
 
             modelBuilder.Entity("TradingCoach.Domain.Entities.MarketBar", b =>

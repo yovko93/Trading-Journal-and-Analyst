@@ -35,7 +35,7 @@ public sealed class MarketBarQueryService(
         }
         if (contracts.Count == 0) return [];
 
-        var storedTimeframe = query.Timeframe is MarketTimeframe.FiveMinutes or MarketTimeframe.FifteenMinutes
+        var storedTimeframe = query.Timeframe is MarketTimeframe.TwoMinutes or MarketTimeframe.FiveMinutes or MarketTimeframe.FifteenMinutes
             or MarketTimeframe.OneHour or MarketTimeframe.FourHours ? MarketTimeframe.OneMinute : query.Timeframe;
         var maximumRange = TimeSpan.FromSeconds((long)settings.MaximumBarsPerRequest * (int)storedTimeframe);
         if (query.To - query.From > maximumRange)

@@ -4,12 +4,51 @@ public enum MarketTimeframe
 {
     OneSecond = 1,
     OneMinute = 60,
+    TwoMinutes = 120,
     FiveMinutes = 300,
     FifteenMinutes = 900,
     OneHour = 3600,
     FourHours = 14400,
     OneDay = 86400,
     OneWeek = 604800,
+}
+
+public enum LiveConnectionState
+{
+    Disabled,
+    Connecting,
+    Authenticating,
+    Subscribing,
+    Recovering,
+    Live,
+    Stalled,
+    Reconnecting,
+    Faulted,
+    Stopped,
+}
+
+public enum LiveMarketFreshnessStatus
+{
+    Live,
+    Delayed,
+    Recovering,
+    Stale,
+    MarketClosed,
+    Disconnected,
+}
+
+public enum LiveAggressorSide
+{
+    None,
+    Buy,
+    Sell,
+}
+
+public enum LiveRecoveryMode
+{
+    None,
+    IntradayReplay,
+    HistoricalBackfill,
 }
 
 public enum FuturesRollRule
@@ -55,6 +94,7 @@ public enum MarketDataIngestionType
     HistoricalBackfill,
     GapRepair,
     SyntheticFixture,
+    LiveStream,
 }
 
 public enum MarketDataIngestionStatus

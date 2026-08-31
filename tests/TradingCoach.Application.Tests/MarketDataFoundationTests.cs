@@ -76,6 +76,7 @@ public sealed class MarketBarAggregatorTests
     private readonly MarketBarAggregator _aggregator = new();
 
     [Theory]
+    [InlineData(MarketTimeframe.TwoMinutes, 30)]
     [InlineData(MarketTimeframe.FiveMinutes, 12)]
     [InlineData(MarketTimeframe.FifteenMinutes, 4)]
     [InlineData(MarketTimeframe.OneHour, 1)]

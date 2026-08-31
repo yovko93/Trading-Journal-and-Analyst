@@ -187,7 +187,7 @@ public sealed class MarketDataBackfillService(
 
     private static MarketTimeframe BaseTimeframe(MarketTimeframe value) => value switch
     {
-        MarketTimeframe.FiveMinutes or MarketTimeframe.FifteenMinutes or MarketTimeframe.OneHour
+        MarketTimeframe.TwoMinutes or MarketTimeframe.FiveMinutes or MarketTimeframe.FifteenMinutes or MarketTimeframe.OneHour
             or MarketTimeframe.FourHours or MarketTimeframe.OneWeek => MarketTimeframe.OneMinute,
         _ => value,
     };
